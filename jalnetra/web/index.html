@@ -176,8 +176,8 @@
     type: 'line',
     data: { labels: dates, datasets: [] },
     options: { animation: false, plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 10 } } },
-      scales: { x: { ticks: { color: '#8b98a5', maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { color: '#253244' } },
-                y: { ticks: { color: '#8b98a5' }, grid: { color: '#253244' }, title: { display: true, text: 'water area (ha)', color: '#8b98a5' } } } },
+      scales: { x: { display: false, ticks: { color: '#8b98a5', maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { color: '#253244' } },
+                y: { display: false, ticks: { color: '#8b98a5' }, grid: { color: '#253244' }, title: { display: true, text: 'water area (ha)', color: '#8b98a5' } } } },
   });
 
   function selectTank(id) {
@@ -194,6 +194,8 @@
         pointRadius: rows.map(r => (r.wind_flag || r.partial) ? 6 : 3) },
       { label: 'raw', data: rows.map(r => r.water_ha), borderColor: '#64748b', borderDash: [4, 4], pointRadius: 0 },
     ];
+    chart.options.scales.x.display = true;
+    chart.options.scales.y.display = true;
     chart.update();
     if (f) map.flyToBounds(L.geoJSON(f).getBounds(), { maxZoom: 15, duration: .6 });
   }

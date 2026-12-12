@@ -8,7 +8,11 @@ Jalnetra takes a season of **EOS-04 (RISAT-1A)** or **Sentinel-1** SAR scenes an
 
 - **Water mask** for every satellite pass
 - **Per-tank fill series**: water spread area (ha) and fill % (area ÷ full-tank area), over the monsoon.
-  Volume only where a tank's capacity is supplied (v0.4); radar measures area, not depth
+  Volume only where a tank's capacity is supplied (v0.4); radar measures area, not depth.
+  **How to read fill %:** without Full Tank Level (FTL) outlines, a tank's "bed" is the area the radar saw as
+  water on ≥25% of passes. Fill is then relative to the radar's own seasonal maximum, so late-monsoon values
+  near 100% mean "as full as this season's radar has seen it", not "at FTL". Supply FTL polygons
+  (`[tanks].polygons`) to get a true % of FTL
 - **Flood map**: new water outside tanks and rivers that appeared after rain
 - **Per-lake check against known outlines** (v0.2): lakes from OpenStreetMap get a contrast-based water test and
   a confidence flag, so a weedy or drained lake is reported as "check optical", not silently as "no water"
