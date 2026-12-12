@@ -96,8 +96,11 @@ def _evidence(out: Path, event: str | Path | None) -> dict:
 
 def build_data(out_dir: str | Path, names_path: str | Path | None = None,
                event: str | Path | None = None, area: str = "Warangal – Hanamkonda",
-               author: str = "", repo: str = "https://github.com/pm2m1/jal-netra") -> dict:
+               author: str = "", repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "") -> dict:
     out = Path(out_dir)
+    if app_url and not app_url.startswith("https://"):
+        log.warning("--app-url %r is not an https:// link; leaving the app button out.", app_url)
+        app_url = ""
     d = load_outputs(out)
     names = _load_json(Path(names_path)) if names_path else _load_json(out / "tank_names.json")
     names = names or {}
@@ -191,14 +194,14 @@ def build_data(out_dir: str | Path, names_path: str | Path | None = None,
                      "generated": date.today().isoformat(), "version": __version__,
                      "bbox": [min(lons), min(lats), max(lons), max(lats)],
                      "names_source": names.get("source"), "has_names": bool(names),
-                     "repo": repo, "author": author},
+                     "repo": repo, "author": author, "app_url": app_url},
             "entries": entries, "geoms": geoms, "floods": floods, "evidence": _evidence(out, event)}
 
 
 def build_site(out_dir: str | Path, dest: str | Path = "docs/index.html", names_path=None,
                event=None, area: str = "Warangal – Hanamkonda", author: str = "",
-               repo: str = "https://github.com/pm2m1/jal-netra") -> dict:
-    data = build_data(out_dir, names_path, event, area, author, repo)
+               repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "") -> dict:
+    data = build_data(out_dir, names_path, event, area, author, repo, app_url)
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__JALNETRA_DATA__*/null", blob, 1)
     dest = Path(dest)

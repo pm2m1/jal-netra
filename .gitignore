@@ -10,3 +10,4 @@ items.json
 *.part
 outputs*/
 chip_*.png
+gee_upload/

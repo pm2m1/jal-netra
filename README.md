@@ -26,6 +26,9 @@ Jalnetra takes a season of **EOS-04 (RISAT-1A)** or **Sentinel-1** SAR scenes an
 - **Public website (v0.5)**: one page for farmers, officials and reviewers, in **English, Telugu and Hindi**.
   Search your village, get a plain answer ("about ¾ full, filling up, confidence good"); switch to the map and
   tables, or read how it works and how accurate it is. Free to host on GitHub Pages, works on a phone.
+- **Any area, in the cloud (v0.6)**: a Google Earth Engine app. Draw up to 30 × 30 km anywhere, pick a monsoon
+  (2017+), and Google's cloud reads Sentinel-1 radar and returns tank fill, flood signs and a CSV in 1–3 minutes.
+  Nothing is downloaded to the user's device. Your EOS-04 results can be added for the areas you processed.
 
 ![dashboard](docs/dashboard.png)
 
@@ -528,6 +531,30 @@ is at `https://<user>.github.io/<repo>/`. Rebuild and push again after a new run
 Telugu and Hindi texts were written for plain readers but not yet checked by a native Telugu reviewer; fixes
 are welcome as GitHub issues.
 
+## Any area, in the cloud (v0.6): Google Earth Engine app
+
+`gee/jalnetra_app.js` is a complete Earth Engine app (English, Telugu, Hindi). Paste it into the Earth Engine
+Code Editor, run it, publish it as an app, and link it from the website with `jalnetra site --app-url ...`.
+Free for non-commercial use (Community tier). Step-by-step setup, publishing and the optional EOS-04 upload
+(`jalnetra gee-pack`) are in [gee/README.md](gee/README.md).
+
+Why Earth Engine: the alternatives checked in Dec 2026 do not work for free. Hugging Face Spaces now
+runs only static pages on the free plan, GitHub's terms rule out Actions as part of a serverless app, and
+Oracle's free VM was halved and needs a card. Earth Engine also already holds Sentinel-1, so no data moves.
+
+**Hosting.** The website is static, so GitHub Pages is the right home: free, always on, served from a CDN.
+Render's free web service was considered and rejected for this project: 512 MB RAM and 0.1 CPU are too small
+for the raster pipeline, it sleeps after 15 minutes idle (about a minute to wake), and its disk is wiped on
+every restart. The heavy work runs in Earth Engine instead.
+
+**Run it yourself.** The website's *How it works* page tells visitors how: register free on Bhoonidhi (the same
+login works for the API), clone this repo, copy `config/warangal.toml` with their own `bbox` and dates, then
+`search → download → prepare → run → name-tanks → site`. Bhoonidhi allows 20 logins per hour per network and the
+API downloads only scenes marked online; without an account, `jalnetra s1` uses Sentinel-1 with no login.
+
+Why only Sentinel-1 for everyone: EOS-04 is not in Earth Engine and needs a personal Bhoonidhi login. The
+owner can upload derived EOS-04 water masks for processed areas (ask NRSC before sharing them publicly).
+
 ## Known limitations
 
 - **Weedy, algae-covered or shallow rough lakes** read only a few dB darker than land. Without an outline they are
@@ -580,6 +607,8 @@ jalnetra/
   api.py, web/   FastAPI + Leaflet dashboard, static HTML export
   names.py       tank and lake names from OpenStreetMap places (en / te / hi)
   public.py      public website builder (web/public.html): simple / map & data / how it works
+  gee.py         pack EOS-04 water masks + named water bodies for the Earth Engine app
+gee/jalnetra_app.js    Earth Engine app: any area, Sentinel-1, en/te/hi (setup: gee/README.md)
 config/warangal.toml   real EOS-04 data: AOI and all tunable parameters, with explanations
 config/warangal_s1.toml  Sentinel-1 on the same grid (linear gamma0)
 config/montha_reports.csv, montha_sources.md   places reported flooded in Cyclone Montha, with sources
@@ -596,5 +625,7 @@ tests/                 unit + end-to-end tests
   ESA WorldCover consortium (CC-BY 4.0).
 - Sentinel-1 RTC: contains modified Copernicus Sentinel data (2025), processed by Microsoft (Planetary Computer).
 - Lake outlines, place names, basemap and geocoding (Nominatim): © OpenStreetMap contributors (ODbL).
+- Earth Engine app: Copernicus Sentinel-1 GRD (ESA), JRC Global Surface Water (EC JRC/Google), MERIT Hydro,
+  SRTM (NASA/USGS), ESA WorldCover; computed on Google Earth Engine.
 - Cyclone Montha flood reports: Telangana Today, Deccan Chronicle, Hindusthan Samachar, Hyderabad Mail,
   Hyderabad News Hunt, Lokmat/IANS (see config/montha_sources.md).

@@ -59,12 +59,32 @@ def parse_overpass(data: dict) -> tuple[list[dict], dict]:
     return places, water
 
 
-def fetch(bbox, url: str = OVERPASS_URL, timeout: float = 180.0, client=None) -> dict:
+# Public Overpass servers (OSM wiki list). The main one often answers 502/504 when busy.
+MIRRORS = (OVERPASS_URL, "https://overpass.kumi.systems/api/interpreter",
+           "https://overpass.private.coffee/api/interpreter")
+
+
+def fetch(bbox, url: str | None = None, timeout: float = 180.0, client=None, tries: int = 2,
+          wait_s: float = 5.0) -> dict:
+    """POST the query, trying each mirror `tries` times; raises the last error if all fail."""
+    import time
+
     import httpx
-    cl = client or httpx.Client(timeout=timeout, headers={"User-Agent": "jalnetra/0.5 (academic)"})
-    r = cl.post(url, data={"data": overpass_query(bbox)})
-    r.raise_for_status()
-    return r.json()
+    cl = client or httpx.Client(timeout=timeout, headers={"User-Agent": "jalnetra/0.6 (academic)"})
+    q = overpass_query(bbox)
+    last = None
+    for u in ([url] if url else list(MIRRORS)):
+        for k in range(tries):
+            try:
+                r = cl.post(u, data={"data": q})
+                r.raise_for_status()
+                return r.json()
+            except Exception as e:                       # 429/502/504, timeouts, bad JSON
+                last = e
+                log.warning("Overpass %s failed (%s), attempt %d/%d", u, getattr(e, "args", [e])[0], k + 1, tries)
+                if wait_s:
+                    time.sleep(wait_s * (k + 1))
+    raise RuntimeError(f"All Overpass servers failed; last error: {last}")
 
 
 def _km(lat1, lon1, lat2, lon2) -> float:
@@ -141,11 +161,18 @@ def name_tanks(out_dir: str | Path, bbox=None, client=None, overpass_json: str |
         from shapely.geometry import shape as _s
         from shapely.ops import unary_union
         bbox = unary_union([_s(f["geometry"]) for f in tanks["features"]]).bounds
+    cached = out / "osm_places.json"
     if overpass_json:
         data = json.loads(Path(overpass_json).read_text())
     else:
-        data = fetch(bbox, client=client)
-        (out / "osm_places.json").write_text(json.dumps(data))
+        try:
+            data = fetch(bbox, client=client)
+            cached.write_text(json.dumps(data))
+        except RuntimeError:
+            if not cached.exists():
+                raise
+            log.warning("OpenStreetMap is not answering; reusing the saved reply %s", cached)
+            data = json.loads(cached.read_text())
     places, water = parse_overpass(data)
     names = assign(tanks, lakes, places, water)
     t = names["tanks"]

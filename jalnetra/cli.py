@@ -239,8 +239,14 @@ def cmd_name_tanks(a):
 
 def cmd_site(a):
     from .public import build_site
-    print(json.dumps(build_site(a.out, a.dest, a.names, a.event, a.area, a.author), indent=1))
+    print(json.dumps(build_site(a.out, a.dest, a.names, a.event, a.area, a.author, app_url=a.app_url), indent=1))
     print("Open it:  open " + a.dest)
+
+
+def cmd_gee_pack(a):
+    from .gee import gee_pack
+    print(json.dumps(gee_pack(a.out, a.dest), indent=1, ensure_ascii=False))
+    print("Upload both files in the Earth Engine Code Editor (Assets -> NEW), then paste the line above into the app.")
 
 
 def cmd_export(a):
@@ -371,6 +377,11 @@ def main(argv=None):
     sp.add_argument("--event", default=None, help="flood event summary.json to show on the 'How it works' page")
     sp.add_argument("--area", default="Warangal – Hanamkonda")
     sp.add_argument("--author", default="", help='shown in the footer, e.g. "Parth Mishra, NIT Warangal"')
+    sp.add_argument("--app-url", default="", help="link to the Earth Engine app (analyse any area)")
+    sp = add("gee-pack", cmd_gee_pack, "pack EOS-04 water masks + named water bodies for the Earth Engine app",
+             config=False)
+    sp.add_argument("--out", required=True, help="pipeline output folder, e.g. outputs_DR9")
+    sp.add_argument("--dest", default="gee_upload")
     sp = add("export-html", cmd_export, "write a standalone dashboard HTML with data embedded", config=False)
     sp.add_argument("--out", default="outputs")
     sp.add_argument("--dest", default="dashboard.html")

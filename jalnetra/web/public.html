@@ -118,6 +118,8 @@
         <input id="q" type="search" autocomplete="off" aria-label="Search">
       </div>
       <div class="row"><button class="btn" id="locate"></button><span class="small muted" id="locmsg"></span></div>
+      <a class="card" id="applink" style="display:none;text-decoration:none;color:inherit;border-color:#a5f3fc;background:#ecfeff" target="_blank" rel="noopener">
+        <b id="t-app"></b><div class="small muted" id="t-appsub"></div></a>
       <ul class="results" id="results"></ul>
       <div id="card"></div>
       <div id="browse">
@@ -172,10 +174,16 @@
       <h2 style="margin-top:24px" id="a-ev"></h2>
       <p class="muted small" id="a-evsub"></p>
       <div class="ev" id="a-evcards"></div>
+      <p id="a-app" style="display:none"></p>
       <h2 style="margin-top:24px" id="a-limits"></h2>
       <ul class="lim" id="a-limlist"></ul>
       <h2 style="margin-top:24px" id="a-read"></h2>
       <div class="card" id="a-readbody"></div>
+      <h2 style="margin-top:24px" id="a-diy"></h2>
+      <p id="a-diylead"></p>
+      <div class="steps" id="a-diysteps"></div>
+      <pre class="card" id="a-diycmd" style="overflow-x:auto;font-size:13px;line-height:1.5;white-space:pre"></pre>
+      <p class="small muted" id="a-diynote"></p>
       <h2 style="margin-top:24px" id="a-credits"></h2>
       <p class="small" id="a-creditbody"></p>
     </div>
@@ -192,6 +200,10 @@ if (!D) { document.body.innerHTML = '<p style="padding:20px">No data embedded. B
 const M = D.meta, DATES = M.dates, N = DATES.length;
 const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 const ACRE = 2.4711;
+// CARTO basemap (free with attribution): works when the page is opened from disk too,
+// unlike tile.openstreetmap.org, which blocks requests without a website referrer.
+const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>';
 
 // ------------------------------------------------------------------ text ----
 // Telugu and Hindi: written for plain readers; please report wording fixes on GitHub.
@@ -246,9 +258,18 @@ const T = {
            'Flooding inside towns is hard to see: buildings confuse the radar.',
            'This page is a record of the {season} monsoon, not a live service.',
            'Without official full-tank outlines, “full” for radar-found tanks means the most water seen this season.'],
+  diy: 'Run it yourself, for your own area',
+  diy_lead: 'Everything here is open source. With a free Bhoonidhi account you can download ISRO’s EOS-04 radar for any part of India and run the full analysis on your own computer.',
+  diy_steps: [['Register (free)', 'Create a login at bhoonidhi.nrsc.gov.in. The same login works for the Bhoonidhi API; no separate approval is needed.'],
+              ['Install Jalnetra', 'Python 3.11 or newer. Clone the code from GitHub and install it (commands below).'],
+              ['Set your area', 'Copy config/warangal.toml, change the bbox (your area) and the start / end dates.'],
+              ['Run', 'Search, download, prepare and run, then build your own copy of this website.']],
+  diy_note: 'Bhoonidhi limits logins to 20 per hour per network and the API downloads only scenes marked “online”. No account? Use Sentinel-1 instead (jalnetra s1, no login needed) or the any-area app.',
   a_read: 'How to read the colours', a_credits: 'Data, code and credits',
   credits: 'Radar: ISRO EOS-04 (Bhoonidhi, NRSC) and ESA Copernicus Sentinel-1 (via Microsoft Planetary Computer). Optical check: Sentinel-2 (Earth Search). Land cover: ESA WorldCover. Maps, lake outlines and place names: © OpenStreetMap contributors. Open-source code: {repo}.',
-  built: 'Built by {a}.', version: 'Jalnetra {v} · data from {s} · page built {g}', fix: 'Spotted a wrong name or translation? Tell us on GitHub.'
+  built: 'Built by {a}.', version: 'Jalnetra {v} · data from {s} · page built {g}', fix: 'Spotted a wrong name or translation? Tell us on GitHub.',
+  app: '🌍 Not in this area? Analyse any place →', appsub: 'Draw your area (up to 30 × 30 km) and pick a monsoon. Google’s cloud reads Sentinel-1 radar and shows tank fill and flood signs in 1–3 minutes. Nothing to download.',
+  a_app: 'Live analysis for any area: the same method runs on Google Earth Engine with Sentinel-1 radar, for any place up to 30 × 30 km and any monsoon since 2017.'
  },
  te: {
   tagline: 'చెరువులు, వరదలపై ఉపగ్రహ నిఘా', tab_simple: 'నా చెరువు', tab_map: 'మ్యాప్ & డేటా', tab_about: 'ఇది ఎలా పనిచేస్తుంది',
@@ -300,9 +321,18 @@ const T = {
            'పట్టణాల్లో వరద చూడటం కష్టం: భవనాలు రాడార్‌ను గందరగోళపరుస్తాయి.',
            'ఈ పేజీ {season} వర్షాకాలపు రికార్డు, ప్రత్యక్ష సేవ కాదు.',
            'అధికారిక పూర్తి-చెరువు హద్దులు లేనప్పుడు, రాడార్ కనుగొన్న చెరువులకు “నిండుగా” అంటే ఈ సీజన్‌లో కనిపించిన గరిష్ఠ నీరు.'],
+  diy: 'మీ ప్రాంతానికి మీరే నడపండి',
+  diy_lead: 'ఇక్కడ ఉన్నదంతా ఓపెన్ సోర్స్. ఉచిత భూనిధి ఖాతాతో భారతదేశంలో ఏ ప్రాంతానికైనా ఇస్రో EOS-04 రాడార్ డౌన్‌లోడ్ చేసి, పూర్తి విశ్లేషణను మీ కంప్యూటర్‌లోనే చేయవచ్చు.',
+  diy_steps: [['ఉచితంగా నమోదు', 'bhoonidhi.nrsc.gov.in లో లాగిన్ సృష్టించండి. అదే లాగిన్ భూనిధి API కి పనిచేస్తుంది; వేరే అనుమతి అవసరం లేదు.'],
+              ['జలనేత్ర ఇన్‌స్టాల్', 'Python 3.11 లేదా కొత్తది. GitHub నుండి కోడ్ తీసుకుని ఇన్‌స్టాల్ చేయండి (కింది కమాండ్లు).'],
+              ['మీ ప్రాంతం', 'config/warangal.toml కాపీ చేసి, bbox (మీ ప్రాంతం), ప్రారంభ / ముగింపు తేదీలు మార్చండి.'],
+              ['నడపండి', 'search, download, prepare, run చేసి, ఈ వెబ్‌సైట్ మీ సొంత కాపీ తయారు చేయండి.']],
+  diy_note: 'భూనిధి ఒక నెట్‌వర్క్ నుండి గంటకు 20 లాగిన్‌లు మాత్రమే అనుమతిస్తుంది, API “online” అని గుర్తించిన చిత్రాలనే డౌన్‌లోడ్ చేస్తుంది. ఖాతా లేదా? సెంటినెల్-1 వాడండి (jalnetra s1, లాగిన్ అవసరం లేదు) లేదా ఏ-ప్రాంతమైనా యాప్.',
   a_read: 'రంగులు ఎలా చదవాలి', a_credits: 'డేటా, కోడ్, కృతజ్ఞతలు',
   credits: 'రాడార్: ఇస్రో EOS-04 (భూనిధి, NRSC), ESA కోపర్నికస్ సెంటినెల్-1 (Microsoft Planetary Computer ద్వారా). ఫోటో తనిఖీ: సెంటినెల్-2 (Earth Search). భూవినియోగం: ESA WorldCover. మ్యాప్‌లు, సరస్సు హద్దులు, ఊరి పేర్లు: © OpenStreetMap contributors. ఓపెన్-సోర్స్ కోడ్: {repo}.',
-  built: 'రూపొందించినవారు: {a}.', version: 'జలనేత్ర {v} · డేటా {s} నుండి · పేజీ తయారైనది {g}', fix: 'పేరు లేదా అనువాదం తప్పుగా ఉందా? GitHub లో తెలియజేయండి.'
+  built: 'రూపొందించినవారు: {a}.', version: 'జలనేత్ర {v} · డేటా {s} నుండి · పేజీ తయారైనది {g}', fix: 'పేరు లేదా అనువాదం తప్పుగా ఉందా? GitHub లో తెలియజేయండి.',
+  app: '🌍 మీ ప్రాంతం ఇక్కడ లేదా? ఏ ప్రాంతాన్నైనా విశ్లేషించండి →', appsub: 'మీ ప్రాంతాన్ని గీయండి (30 × 30 కి.మీ. వరకు), వర్షాకాలం ఎంచుకోండి. గూగుల్ క్లౌడ్ సెంటినెల్-1 రాడార్ చదివి 1–3 నిమిషాల్లో చెరువుల నీరు, వరద సూచనలు చూపిస్తుంది. ఏమీ డౌన్‌లోడ్ చేయనక్కర్లేదు.',
+  a_app: 'ఏ ప్రాంతానికైనా ప్రత్యక్ష విశ్లేషణ: ఇదే పద్ధతి గూగుల్ ఎర్త్ ఇంజిన్‌పై సెంటినెల్-1 రాడార్‌తో, 30 × 30 కి.మీ. వరకు ఏ ప్రాంతానికైనా, 2017 నుండి ఏ వర్షాకాలానికైనా నడుస్తుంది.'
  },
  hi: {
   tagline: 'तालाबों और बाढ़ पर उपग्रह की नज़र', tab_simple: 'मेरा तालाब', tab_map: 'नक्शा और डेटा', tab_about: 'यह कैसे काम करता है',
@@ -354,9 +384,18 @@ const T = {
            'शहरों के अंदर बाढ़ देखना मुश्किल है: इमारतें रडार को भ्रमित करती हैं।',
            'यह पेज {season} के मानसून का रिकॉर्ड है, लाइव सेवा नहीं।',
            'आधिकारिक पूर्ण-तालाब सीमाओं के बिना, रडार से मिले तालाबों के लिए “भरा” का मतलब इस मौसम में दिखा सबसे ज़्यादा पानी है।'],
+  diy: 'अपने इलाके के लिए खुद चलाएँ',
+  diy_lead: 'यहाँ सब कुछ ओपन सोर्स है। मुफ़्त भूनिधि खाते से आप भारत के किसी भी हिस्से का इसरो EOS-04 रडार डाउनलोड करके पूरा विश्लेषण अपने कंप्यूटर पर चला सकते हैं।',
+  diy_steps: [['मुफ़्त पंजीकरण', 'bhoonidhi.nrsc.gov.in पर लॉगिन बनाएँ। वही लॉगिन भूनिधि API के लिए काम करता है; अलग मंज़ूरी नहीं चाहिए।'],
+              ['जलनेत्र इंस्टॉल करें', 'Python 3.11 या नया। GitHub से कोड लेकर इंस्टॉल करें (नीचे दिए कमांड)।'],
+              ['अपना इलाका', 'config/warangal.toml की कॉपी बनाकर bbox (आपका इलाका) और शुरू / अंत की तारीखें बदलें।'],
+              ['चलाएँ', 'search, download, prepare, run चलाएँ, फिर इस वेबसाइट की अपनी कॉपी बनाएँ।']],
+  diy_note: 'भूनिधि एक नेटवर्क से घंटे में 20 लॉगिन ही देता है और API सिर्फ़ “online” चिह्नित तस्वीरें डाउनलोड करता है। खाता नहीं है? सेंटिनल-1 इस्तेमाल करें (jalnetra s1, लॉगिन नहीं चाहिए) या किसी-भी-इलाके वाला ऐप।',
   a_read: 'रंग कैसे पढ़ें', a_credits: 'डेटा, कोड और आभार',
   credits: 'रडार: इसरो EOS-04 (भूनिधि, NRSC) और ESA कोपरनिकस सेंटिनल-1 (Microsoft Planetary Computer के ज़रिए)। फ़ोटो जाँच: सेंटिनल-2 (Earth Search)। भूमि-उपयोग: ESA WorldCover। नक्शे, झील सीमाएँ और जगहों के नाम: © OpenStreetMap contributors। ओपन-सोर्स कोड: {repo}।',
-  built: 'बनाया: {a}।', version: 'जलनेत्र {v} · डेटा {s} से · पेज बना {g}', fix: 'कोई नाम या अनुवाद गलत है? GitHub पर बताएँ।'
+  built: 'बनाया: {a}।', version: 'जलनेत्र {v} · डेटा {s} से · पेज बना {g}', fix: 'कोई नाम या अनुवाद गलत है? GitHub पर बताएँ।',
+  app: '🌍 आपका इलाका यहाँ नहीं? कोई भी जगह जाँचें →', appsub: 'अपना इलाका बनाएँ (30 × 30 कि.मी. तक) और मानसून चुनें। गूगल का क्लाउड सेंटिनल-1 रडार पढ़कर 1–3 मिनट में तालाबों का पानी और बाढ़ के संकेत दिखाता है। कुछ डाउनलोड नहीं करना।',
+  a_app: 'किसी भी इलाके का लाइव विश्लेषण: यही तरीका गूगल अर्थ इंजन पर सेंटिनल-1 रडार से, 30 × 30 कि.मी. तक किसी भी जगह और 2017 से किसी भी मानसून के लिए चलता है।'
  }
 };
 
@@ -462,6 +501,8 @@ function renderChrome() {
   document.getElementById('q').placeholder = t('ph');
   document.getElementById('locate').textContent = t('locate');
   document.getElementById('t-biggest').textContent = t('biggest');
+  const al = document.getElementById('applink');
+  if (M.app_url) { al.style.display = 'block'; al.href = M.app_url; document.getElementById('t-app').textContent = t('app'); document.getElementById('t-appsub').textContent = t('appsub'); }
   const f = document.getElementById('foot');
   f.innerHTML = `${M.author ? esc(t('built', { a: M.author })) + ' ' : ''}${esc(t('version', { v: M.version, s: M.sensor, g: M.generated }))}<br>` +
     `<a href="${esc(M.repo)}" target="_blank" rel="noopener">GitHub</a> · <a href="${esc(M.repo)}/issues" target="_blank" rel="noopener">${esc(t('fix'))}</a> · © OpenStreetMap contributors`;
@@ -556,7 +597,7 @@ function renderCard(scroll) {
   const g = D.geoms[e.id];
   if (g && window.L) {
     miniMap = L.map('mini', { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(miniMap);
+    L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: TILE_ATTR }).addTo(miniMap);
     const lyr = L.geoJSON(g, { style: { color: COLORS[status(i >= 0 ? e.fill[i] : null)], weight: 2, fillOpacity: .45 } }).addTo(miniMap);
     miniMap.fitBounds(lyr.getBounds(), { padding: [12, 12], maxZoom: 16 });
   }
@@ -594,7 +635,7 @@ let map = null, entryLayer = null, floodLayer = null, layersById = {};
 function ensureMap() {
   if (map || !window.L) return;
   map = L.map('map', { preferCanvas: true });
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
+  L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: TILE_ATTR }).addTo(map);
   const [w, s, e, n] = M.bbox;
   map.fitBounds([[s, w], [n, e]], { padding: [10, 10] });
   entryLayer = L.layerGroup().addTo(map);
@@ -737,6 +778,23 @@ function csvAll() {
 }
 
 // ------------------------------------------------------------------ about view ----
+const DIY_CMD = [
+  'git clone https://github.com/pm2m1/jal-netra.git',
+  'cd jal-netra',
+  'python3 -m venv .venv',
+  'source .venv/bin/activate',
+  'pip install -e ".[api]"',
+  'cp config/warangal.toml config/myarea.toml',
+  'export BHOONIDHI_USER=your_login',
+  'printf "Bhoonidhi password: "; stty -echo; read BHOONIDHI_PASSWORD; stty echo; echo',
+  'export BHOONIDHI_PASSWORD',
+  'jalnetra search -c config/myarea.toml',
+  'jalnetra download --items items.json --out data/raw',
+  'jalnetra prepare data/raw data/scenes',
+  'jalnetra run -c config/myarea.toml --scenes data/scenes --out outputs_myarea -v',
+  'jalnetra name-tanks --out outputs_myarea',
+  'jalnetra site --out outputs_myarea --dest my_site/index.html',
+].join('\n');
 function renderAbout() {
   const season = DATES.length ? DATES[0].slice(0, 4) : '';
   document.getElementById('a-title').textContent = t('a_title');
@@ -758,12 +816,19 @@ function renderAbout() {
     cards.push([t('ev_acc'), Math.round(a.users_accuracy_water * 100) + '%', t('ev_acc_t', { n: ev.accuracy.labelled, u: Math.round(a.users_accuracy_water * 100), lo: ci[0] == null ? '–' : Math.round(ci[0] * 100), hi: ci[1] == null ? '–' : Math.round(ci[1] * 100) })]);
   }
   document.getElementById('a-evcards').innerHTML = cards.map(c => `<div class="card"><h3>${esc(c[0])}</h3><div class="num">${esc(c[1])}</div><div class="small">${esc(c[2])}</div></div>`).join('') || '<p class="muted">–</p>';
+  const aa = document.getElementById('a-app');
+  if (M.app_url) { aa.style.display = ''; aa.innerHTML = esc(t('a_app')) + ` <a href="${esc(M.app_url)}" target="_blank" rel="noopener">${esc(t('app'))}</a>`; }
   document.getElementById('a-limits').textContent = t('a_limits');
   document.getElementById('a-limlist').innerHTML = T[lang].limits.map(l => `<li>${esc(l.split('{season}').join(season))}</li>`).join('');
   document.getElementById('a-read').textContent = t('a_read');
   document.getElementById('a-readbody').innerHTML = STATUS.map(s => `<div style="margin:4px 0">${chip(s)}</div>`).join('') +
     `<p class="small" style="margin-top:10px">${esc(t('basis_outline'))}<br>${esc(t('basis_season'))}</p>` +
     ['good', 'fair', 'check'].map(l => `<div class="small" style="margin:4px 0"><span class="dot" style="background:${confColor(l)}"></span> <b>${esc(t('cf_' + l))}</b>: ${esc(t(l === 'good' ? 'cm_good' : l === 'fair' ? 'cm_fair_lake' : 'cm_check'))}</div>`).join('');
+  document.getElementById('a-diy').textContent = t('diy');
+  document.getElementById('a-diylead').innerHTML = esc(t('diy_lead')) + ` <a href="https://bhoonidhi.nrsc.gov.in/" target="_blank" rel="noopener">bhoonidhi.nrsc.gov.in</a> · <a href="${esc(M.repo)}#real-data-warangal" target="_blank" rel="noopener">README</a>`;
+  document.getElementById('a-diysteps').innerHTML = (T[lang].diy_steps || T.en.diy_steps).map((s, i) => `<div class="step"><div class="n">${i + 1}</div><h3>${esc(s[0])}</h3><div class="small">${esc(s[1])}</div></div>`).join('');
+  document.getElementById('a-diycmd').textContent = DIY_CMD;
+  document.getElementById('a-diynote').textContent = t('diy_note');
   document.getElementById('a-credits').textContent = t('a_credits');
   document.getElementById('a-creditbody').innerHTML = esc(t('credits', { repo: '\u0000' })).replace('\u0000', `<a href="${esc(M.repo)}" target="_blank" rel="noopener">${esc(M.repo.replace('https://', ''))}</a>`) +
     `<br><br><i>${esc(t('disclaim'))}</i>`;
