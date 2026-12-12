@@ -96,7 +96,8 @@ def _evidence(out: Path, event: str | Path | None) -> dict:
 
 def build_data(out_dir: str | Path, names_path: str | Path | None = None,
                event: str | Path | None = None, area: str = "Warangal – Hanamkonda",
-               author: str = "", repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "") -> dict:
+               author: str = "", repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "",
+               carto_key: str = "") -> dict:
     out = Path(out_dir)
     if app_url and not app_url.startswith("https://"):
         log.warning("--app-url %r is not an https:// link; leaving the app button out.", app_url)
@@ -194,14 +195,16 @@ def build_data(out_dir: str | Path, names_path: str | Path | None = None,
                      "generated": date.today().isoformat(), "version": __version__,
                      "bbox": [min(lons), min(lats), max(lons), max(lats)],
                      "names_source": names.get("source"), "has_names": bool(names),
-                     "repo": repo, "author": author, "app_url": app_url},
+                     "repo": repo, "author": author, "app_url": app_url,
+                     "carto_key": carto_key},
             "entries": entries, "geoms": geoms, "floods": floods, "evidence": _evidence(out, event)}
 
 
 def build_site(out_dir: str | Path, dest: str | Path = "docs/index.html", names_path=None,
                event=None, area: str = "Warangal – Hanamkonda", author: str = "",
-               repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "") -> dict:
-    data = build_data(out_dir, names_path, event, area, author, repo, app_url)
+               repo: str = "https://github.com/pm2m1/jal-netra", app_url: str = "",
+               carto_key: str = "") -> dict:
+    data = build_data(out_dir, names_path, event, area, author, repo, app_url, carto_key)
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__JALNETRA_DATA__*/null", blob, 1)
     dest = Path(dest)

@@ -200,10 +200,13 @@ if (!D) { document.body.innerHTML = '<p style="padding:20px">No data embedded. B
 const M = D.meta, DATES = M.dates, N = DATES.length;
 const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 const ACRE = 2.4711;
-// CARTO basemap (free with attribution): works when the page is opened from disk too,
-// unlike tile.openstreetmap.org, which blocks requests without a website referrer.
-const TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>';
+// Basemap: CARTO when the site is built with a (free) CARTO key, else OpenStreetMap's own tiles.
+// OSM tiles need a website referrer: they work on GitHub Pages and http://localhost, not from file://.
+const TILES = M.carto_key
+  ? 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=' + encodeURIComponent(M.carto_key)
+  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' +
+  (M.carto_key ? ' © <a href="https://carto.com/attributions">CARTO</a>' : '');
 
 // ------------------------------------------------------------------ text ----
 // Telugu and Hindi: written for plain readers; please report wording fixes on GitHub.
@@ -597,7 +600,7 @@ function renderCard(scroll) {
   const g = D.geoms[e.id];
   if (g && window.L) {
     miniMap = L.map('mini', { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false });
-    L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: TILE_ATTR }).addTo(miniMap);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: TILE_ATTR }).addTo(miniMap);
     const lyr = L.geoJSON(g, { style: { color: COLORS[status(i >= 0 ? e.fill[i] : null)], weight: 2, fillOpacity: .45 } }).addTo(miniMap);
     miniMap.fitBounds(lyr.getBounds(), { padding: [12, 12], maxZoom: 16 });
   }
@@ -635,7 +638,7 @@ let map = null, entryLayer = null, floodLayer = null, layersById = {};
 function ensureMap() {
   if (map || !window.L) return;
   map = L.map('map', { preferCanvas: true });
-  L.tileLayer(TILES, { maxZoom: 19, subdomains: 'abcd', attribution: TILE_ATTR }).addTo(map);
+  L.tileLayer(TILES, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map);
   const [w, s, e, n] = M.bbox;
   map.fitBounds([[s, w], [n, e]], { padding: [10, 10] });
   entryLayer = L.layerGroup().addTo(map);

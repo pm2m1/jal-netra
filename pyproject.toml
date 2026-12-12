@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jalnetra"
-version = "0.6.1"
+version = "0.6.2"
 description = "Cloud-proof monsoon water monitor for irrigation tanks and floods using EOS-04 / Sentinel-1 SAR"
 readme = "README.md"
 requires-python = ">=3.11"

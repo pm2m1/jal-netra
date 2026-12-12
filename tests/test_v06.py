@@ -107,3 +107,10 @@ def test_overpass_falls_back_to_mirror_and_to_saved_reply(run_out, tmp_path, mon
     (tmp_path / "o" / "osm_places.json").unlink()
     with pytest.raises(RuntimeError):
         names.name_tanks(tmp_path / "o", client=Down())
+
+
+def test_basemap_key_is_optional(run_out, tmp_path):
+    assert public.build_data(run_out)["meta"]["carto_key"] == ""
+    public.build_site(run_out, tmp_path / "i.html", carto_key="abc123")
+    html = (tmp_path / "i.html").read_text(encoding="utf-8")
+    assert '"carto_key":"abc123"' in html and "tile.openstreetmap.org" in html      # OSM stays as the fallback

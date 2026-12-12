@@ -524,6 +524,12 @@ thing to a Full Tank Level available) plus every radar tank that is not inside a
 most water seen this season, and the card says so). This avoids the trap where a radar tank inside a weedy lake
 reads "84 % full" while the lake itself is 15 % open water.
 
+**Map tiles.** By default the map uses OpenStreetMap's tiles: they work on GitHub Pages and on
+`http://localhost`, but are refused when the file is opened straight from disk. Preview with
+`python3 -m http.server -d docs 8000` and open `http://localhost:8000`. For CARTO's cleaner basemap, get a free
+key at carto.com/basemaps/apikey (no account; free up to 5M tiles a month for non-commercial use) and add
+`--carto-key YOUR_KEY` to `jalnetra site`.
+
 **Put it online (free, GitHub Pages):** commit `docs/index.html` and `docs/.nojekyll`, push, then on GitHub:
 Settings → Pages → Source: *Deploy from a branch* → Branch `main`, folder `/docs` → Save. After a minute the page
 is at `https://<user>.github.io/<repo>/`. Rebuild and push again after a new run.

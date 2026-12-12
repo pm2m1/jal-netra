@@ -239,8 +239,10 @@ def cmd_name_tanks(a):
 
 def cmd_site(a):
     from .public import build_site
-    print(json.dumps(build_site(a.out, a.dest, a.names, a.event, a.area, a.author, app_url=a.app_url), indent=1))
-    print("Open it:  open " + a.dest)
+    print(json.dumps(build_site(a.out, a.dest, a.names, a.event, a.area, a.author, app_url=a.app_url,
+                                carto_key=a.carto_key), indent=1))
+    print("Preview it (map tiles need http, not file://):  python3 -m http.server -d " + str(Path(a.dest).parent)
+          + " 8000   then open http://localhost:8000")
 
 
 def cmd_gee_pack(a):
@@ -378,6 +380,8 @@ def main(argv=None):
     sp.add_argument("--area", default="Warangal – Hanamkonda")
     sp.add_argument("--author", default="", help='shown in the footer, e.g. "Parth Mishra, NIT Warangal"')
     sp.add_argument("--app-url", default="", help="link to the Earth Engine app (analyse any area)")
+    sp.add_argument("--carto-key", default="", help="free CARTO basemap key (carto.com/basemaps/apikey); "
+                    "without it the map uses OpenStreetMap tiles, which work on GitHub Pages but not from file://")
     sp = add("gee-pack", cmd_gee_pack, "pack EOS-04 water masks + named water bodies for the Earth Engine app",
              config=False)
     sp.add_argument("--out", required=True, help="pipeline output folder, e.g. outputs_DR9")
