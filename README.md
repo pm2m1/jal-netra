@@ -23,6 +23,9 @@ Jalnetra takes a season of **EOS-04 (RISAT-1A)** or **Sentinel-1** SAR scenes an
 - **Independent accuracy check (v0.4)**: blind labelling sheet with dated Sentinel-2 chips → accuracy and
   water area with 95 % confidence intervals (replaces the field visit we could not do)
 - **API and map dashboard** to browse it all: search a lake by name, or click anywhere to see what the radar saw there
+- **Public website (v0.5)**: one page for farmers, officials and reviewers, in **English, Telugu and Hindi**.
+  Search your village, get a plain answer ("about ¾ full, filling up, confidence good"); switch to the map and
+  tables, or read how it works and how accurate it is. Free to host on GitHub Pages, works on a phone.
 
 ![dashboard](docs/dashboard.png)
 
@@ -490,6 +493,41 @@ the strongest evidence.
 
 ---
 
+## Public website (v0.5): for farmers, officials and reviewers
+
+`jalnetra serve` is a tool for you. The public page is for everyone else: no install, no jargon, three languages.
+
+```bash
+jalnetra -v name-tanks --out outputs_DR9
+jalnetra site --out outputs_DR9 --event outputs_events/event_20251026_20251101/summary.json --author "Parth Mishra, NIT Warangal"
+open docs/index.html
+```
+
+`name-tanks` makes one OpenStreetMap request and names every tank after the lake it sits in or the nearest
+village, plus the nearest town, using OSM's Telugu (`name:te`) and Hindi (`name:hi`) names where mappers added
+them (otherwise the English name; nothing is machine-translated). `site` writes one self-contained
+`docs/index.html` with the data embedded.
+
+Three views:
+
+| View | For | What it shows |
+|---|---|---|
+| **My tank** (default) | farmers, villagers | search a village or lake, or use your location → one card: how full (in plain words and acres), filling or falling, how sure, flooding within 2 km, the season as bars |
+| **Map & data** | officials, NGOs | map with date slider, flood layers, sortable table, CSV download for one date or the whole season |
+| **How it works** | judges, reviewers | method in 4 steps, accuracy numbers read from the run's own reports (optical, second radar, cyclone, hand labels), limits, credits |
+
+What counts as a water body on the public page: every mapped lake (fill = water ÷ mapped outline, the closest
+thing to a Full Tank Level available) plus every radar tank that is not inside a mapped lake (fill = water ÷ the
+most water seen this season, and the card says so). This avoids the trap where a radar tank inside a weedy lake
+reads "84 % full" while the lake itself is 15 % open water.
+
+**Put it online (free, GitHub Pages):** commit `docs/index.html` and `docs/.nojekyll`, push, then on GitHub:
+Settings → Pages → Source: *Deploy from a branch* → Branch `main`, folder `/docs` → Save. After a minute the page
+is at `https://<user>.github.io/<repo>/`. Rebuild and push again after a new run.
+
+Telugu and Hindi texts were written for plain readers but not yet checked by a native Telugu reviewer; fixes
+are welcome as GitHub issues.
+
 ## Known limitations
 
 - **Weedy, algae-covered or shallow rough lakes** read only a few dB darker than land. Without an outline they are
@@ -540,6 +578,8 @@ jalnetra/
   synthetic.py   simulated season with ground truth
   evaluate.py    metrics, benchmark, mask comparison
   api.py, web/   FastAPI + Leaflet dashboard, static HTML export
+  names.py       tank and lake names from OpenStreetMap places (en / te / hi)
+  public.py      public website builder (web/public.html): simple / map & data / how it works
 config/warangal.toml   real EOS-04 data: AOI and all tunable parameters, with explanations
 config/warangal_s1.toml  Sentinel-1 on the same grid (linear gamma0)
 config/montha_reports.csv, montha_sources.md   places reported flooded in Cyclone Montha, with sources
@@ -555,6 +595,6 @@ tests/                 unit + end-to-end tests
 - Land cover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by
   ESA WorldCover consortium (CC-BY 4.0).
 - Sentinel-1 RTC: contains modified Copernicus Sentinel data (2025), processed by Microsoft (Planetary Computer).
-- Lake outlines, basemap and geocoding (Nominatim): © OpenStreetMap contributors (ODbL).
+- Lake outlines, place names, basemap and geocoding (Nominatim): © OpenStreetMap contributors (ODbL).
 - Cyclone Montha flood reports: Telangana Today, Deccan Chronicle, Hindusthan Samachar, Hyderabad Mail,
   Hyderabad News Hunt, Lokmat/IANS (see config/montha_sources.md).

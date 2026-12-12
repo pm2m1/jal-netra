@@ -227,6 +227,22 @@ def cmd_serve(a):
     uvicorn.run(create_app(a.out), host=a.host, port=a.port)
 
 
+def cmd_name_tanks(a):
+    from .names import name_tanks
+    dest = name_tanks(a.out, overpass_json=a.osm)
+    d = json.loads(Path(dest).read_text())
+    t = d["tanks"]
+    print(json.dumps({"tanks": len(t), "named_from_lake": sum(1 for v in t.values() if v["lake"]),
+                      "with_nearby_place": sum(1 for v in t.values() if v["place"]),
+                      "lakes": len(d["lakes"]), "file": str(dest)}, indent=1))
+
+
+def cmd_site(a):
+    from .public import build_site
+    print(json.dumps(build_site(a.out, a.dest, a.names, a.event, a.area, a.author), indent=1))
+    print("Open it:  open " + a.dest)
+
+
 def cmd_export(a):
     from .api import export_html
     print(export_html(a.out, a.dest))
@@ -343,6 +359,18 @@ def main(argv=None):
     sp.add_argument("--out", default="outputs")
     sp.add_argument("--host", default="127.0.0.1")
     sp.add_argument("--port", type=int, default=8000)
+    sp = add("name-tanks", cmd_name_tanks, "name tanks after nearby villages and lakes (OpenStreetMap, en/te/hi)",
+             config=False)
+    sp.add_argument("--out", required=True, help="pipeline output folder, e.g. outputs_DR9")
+    sp.add_argument("--osm", default=None, help="reuse a saved Overpass reply (osm_places.json) instead of downloading")
+    sp = add("site", cmd_site, "build the public web page (simple / map / how it works; English, Telugu, Hindi)",
+             config=False)
+    sp.add_argument("--out", required=True, help="pipeline output folder, e.g. outputs_DR9")
+    sp.add_argument("--dest", default="docs/index.html", help="docs/index.html is what GitHub Pages serves")
+    sp.add_argument("--names", default=None, help="tank_names.json (default: <out>/tank_names.json)")
+    sp.add_argument("--event", default=None, help="flood event summary.json to show on the 'How it works' page")
+    sp.add_argument("--area", default="Warangal – Hanamkonda")
+    sp.add_argument("--author", default="", help='shown in the footer, e.g. "Parth Mishra, NIT Warangal"')
     sp = add("export-html", cmd_export, "write a standalone dashboard HTML with data embedded", config=False)
     sp.add_argument("--out", default="outputs")
     sp.add_argument("--dest", default="dashboard.html")

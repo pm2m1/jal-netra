@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jalnetra · How full is your tank?</title>
+<meta name="description" content="Monsoon tank fill and flood signs for Warangal–Hanamkonda from satellite radar, in English, Telugu and Hindi.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --ink:#0f172a; --muted:#5b6b7f; --line:#e2e8f0; --bg:#f6f8fb; --card:#fff; --brand:#0e7490; --brand2:#155e75;
+          --full:#1d4ed8; --mostly:#3b82f6; --half:#f59e0b; --low:#ea580c; --dry:#92400e; --nodata:#94a3b8;
+          --good:#15803d; --fair:#ca8a04; --check:#c2410c; --flood:#dc2626; --crop:#84cc16; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif; }
+  a { color:var(--brand2); }
+  button, select, input { font:inherit; }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:1000; }
+  .bar { max-width:1180px; margin:0 auto; padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .logo { font-weight:800; font-size:20px; color:var(--brand2); letter-spacing:.2px; margin-right:auto; text-decoration:none; }
+  .logo small { display:block; font-weight:500; font-size:12px; color:var(--muted); letter-spacing:0; }
+  .langs { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .langs button { border:0; background:#fff; padding:6px 12px; cursor:pointer; color:var(--muted); }
+  .langs button.on { background:var(--brand); color:#fff; }
+  nav.tabs { max-width:1180px; margin:0 auto; padding:0 8px; display:flex; gap:4px; overflow-x:auto; }
+  nav.tabs button { border:0; background:none; padding:10px 12px; cursor:pointer; color:var(--muted); border-bottom:3px solid transparent; white-space:nowrap; font-weight:600; }
+  nav.tabs button.on { color:var(--brand2); border-bottom-color:var(--brand); }
+  .notice { background:#ecfeff; border-bottom:1px solid #cffafe; color:#155e75; font-size:14px; }
+  .notice div { max-width:1180px; margin:0 auto; padding:8px 16px; }
+  main { max-width:1180px; margin:0 auto; padding:16px; }
+  .view { display:none; } .view.on { display:block; }
+  .narrow { max-width:680px; margin:0 auto; }
+  h1 { font-size:26px; line-height:1.25; margin:8px 0 4px; } h2 { font-size:20px; margin:0 0 8px; } h3 { font-size:16px; margin:0 0 6px; }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:12px 0; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  .search { display:flex; gap:8px; margin:12px 0 6px; }
+  .search input { flex:1; padding:14px 16px; border:2px solid var(--line); border-radius:12px; font-size:17px; background:#fff; min-width:0; }
+  .search input:focus { outline:none; border-color:var(--brand); }
+  .btn { border:1px solid var(--line); background:#fff; padding:10px 14px; border-radius:10px; cursor:pointer; color:var(--ink); }
+  .btn.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .btn:hover { filter:brightness(.97); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  ul.results { list-style:none; margin:6px 0; padding:0; }
+  ul.results li { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); border-radius:12px; margin:6px 0; background:#fff; cursor:pointer; }
+  ul.results li:hover { border-color:var(--brand); }
+  ul.results .nm { flex:1; min-width:0; } ul.results .nm b { display:block; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex:none; }
+  .gauge { height:22px; border-radius:999px; background:#eef2f7; overflow:hidden; margin:10px 0 4px; }
+  .gauge div { height:100%; border-radius:999px; transition:width .3s; }
+  .big { font-size:28px; font-weight:800; line-height:1.2; margin:6px 0 2px; }
+  .facts { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin-top:12px; align-items:start; }
+  .facts .k { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .strip { display:flex; align-items:flex-end; gap:3px; height:80px; margin-top:8px; border-bottom:1px solid var(--line); }
+  .strip div { flex:1; border-radius:4px 4px 0 0; min-height:2px; position:relative; }
+  .strip div.sel { outline:2px solid var(--ink); outline-offset:1px; }
+  .striplab { display:flex; gap:3px; font-size:11px; color:var(--muted); }
+  .striplab span { flex:1; text-align:center; overflow:hidden; white-space:nowrap; }
+  .disclaim { font-size:13px; color:var(--muted); border-top:1px solid var(--line); margin-top:14px; padding-top:10px; }
+  /* map view */
+  .mapwrap { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr); gap:14px; }
+  #map { height:70vh; min-height:420px; border-radius:14px; border:1px solid var(--line); }
+  #mini { height:200px; border-radius:12px; border:1px solid var(--line); margin-top:12px; }
+  .panel { max-height:70vh; overflow:auto; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .stat { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  .stat b { display:block; font-size:20px; }
+  .stat span { font-size:12px; color:var(--muted); }
+  input[type=range] { width:100%; accent-color:var(--brand); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+  th { cursor:pointer; color:var(--muted); font-weight:600; position:sticky; top:0; background:#fff; user-select:none; }
+  tbody tr { cursor:pointer; } tbody tr:hover { background:#f8fafc; }
+  td.num, th.num { text-align:right; }
+  .leaflet-container { font-family:inherit; }
+  td .chip { white-space:normal; font-size:12px; padding:2px 8px; }
+  .legend { background:#fff; padding:8px 10px; border-radius:10px; border:1px solid var(--line); font-size:12px; line-height:1.6; }
+  .legend .dot { margin-right:6px; }
+  svg.line text { font-size:10px; fill:#64748b; }
+  /* about */
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .step { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .step .n { width:28px; height:28px; border-radius:50%; background:var(--brand); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:6px; }
+  .ev { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .ev .card { margin:0; } .ev .num { font-size:26px; font-weight:800; color:var(--brand2); }
+  ul.lim li { margin:4px 0; }
+  footer { max-width:1180px; margin:0 auto; padding:16px; color:var(--muted); font-size:13px; }
+  @media (max-width: 860px) {
+    .mapwrap { grid-template-columns:1fr; } #map { height:52vh; min-height:320px; } .panel { max-height:none; }
+    h1 { font-size:22px; } .big { font-size:24px; } .logo { font-size:18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="#" id="home">Jalnetra <small id="t-tagline"></small></a>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="en">English</button><button data-lang="te">తెలుగు</button><button data-lang="hi">हिंदी</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button data-view="simple" id="tab-simple"></button>
+    <button data-view="map" id="tab-map"></button>
+    <button data-view="about" id="tab-about"></button>
+  </nav>
+</header>
+<div class="notice"><div id="t-notice"></div></div>
+
+<main>
+  <!-- ======================= SIMPLE ======================= -->
+  <section class="view" id="v-simple">
+    <div class="narrow">
+      <h1 id="t-q"></h1>
+      <p class="muted" id="t-qsub"></p>
+      <div class="search">
+        <input id="q" type="search" autocomplete="off" aria-label="Search">
+      </div>
+      <div class="row"><button class="btn" id="locate"></button><span class="small muted" id="locmsg"></span></div>
+      <ul class="results" id="results"></ul>
+      <div id="card"></div>
+      <div id="browse">
+        <h3 style="margin-top:18px" id="t-biggest"></h3>
+        <ul class="results" id="biggest"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= MAP & DATA ======================= -->
+  <section class="view" id="v-map">
+    <div class="mapwrap">
+      <div><div id="map"></div></div>
+      <div class="panel">
+        <div class="card" style="margin-top:0">
+          <div class="row" style="justify-content:space-between"><b id="t-date"></b><span id="datelabel" class="muted"></span></div>
+          <input type="range" id="date" min="0" max="0" value="0" aria-label="Date">
+          <div class="stats" style="margin-top:8px">
+            <div class="stat"><b id="s-bodies">–</b><span id="t-s-bodies"></span></div>
+            <div class="stat"><b id="s-water">–</b><span id="t-s-water"></span></div>
+            <div class="stat"><b id="s-flood">–</b><span id="t-s-flood"></span></div>
+          </div>
+          <div class="row small" style="margin-top:8px">
+            <label><input type="checkbox" id="lay-floods" checked> <span id="t-lay-floods"></span></label>
+            <label><input type="checkbox" id="lay-crop"> <span id="t-lay-crop"></span></label>
+            <label><input type="checkbox" id="lay-inner"> <span id="t-lay-inner"></span></label>
+          </div>
+        </div>
+        <div id="detail"></div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h3 id="t-table" style="margin:0"></h3>
+            <select id="fstatus" class="btn" style="padding:6px 8px"></select>
+          </div>
+          <input id="tq" class="btn" style="width:100%;margin:8px 0" type="search">
+          <div style="max-height:360px;overflow:auto"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="csv-date"></button><button class="btn" id="csv-all"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= ABOUT ======================= -->
+  <section class="view" id="v-about">
+    <div class="narrow" style="max-width:900px">
+      <h1 id="a-title"></h1>
+      <p id="a-lead"></p>
+      <h2 style="margin-top:20px" id="a-how"></h2>
+      <div class="steps" id="a-steps"></div>
+      <h2 style="margin-top:24px" id="a-ev"></h2>
+      <p class="muted small" id="a-evsub"></p>
+      <div class="ev" id="a-evcards"></div>
+      <h2 style="margin-top:24px" id="a-limits"></h2>
+      <ul class="lim" id="a-limlist"></ul>
+      <h2 style="margin-top:24px" id="a-read"></h2>
+      <div class="card" id="a-readbody"></div>
+      <h2 style="margin-top:24px" id="a-credits"></h2>
+      <p class="small" id="a-creditbody"></p>
+    </div>
+  </section>
+</main>
+<footer id="foot"></footer>
+
+<script>window.JALNETRA = /*__JALNETRA_DATA__*/null;</script>
+<script>
+(function () {
+'use strict';
+const D = window.JALNETRA;
+if (!D) { document.body.innerHTML = '<p style="padding:20px">No data embedded. Build this page with <code>jalnetra site</code>.</p>'; return; }
+const M = D.meta, DATES = M.dates, N = DATES.length;
+const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
+const ACRE = 2.4711;
+
+// ------------------------------------------------------------------ text ----
+// Telugu and Hindi: written for plain readers; please report wording fixes on GitHub.
+const T = {
+ en: {
+  tagline: 'Satellite eye on tanks & floods', tab_simple: 'My tank', tab_map: 'Map & data', tab_about: 'How it works',
+  notice: 'Shows the {season} monsoon ({from} – {to}) from satellite radar, {area}. It is a record of that season, not live.',
+  q: 'How full was your tank?', qsub: 'Type your village, lake or tank name.', ph: 'e.g. Bhadrakali, Rangampet, T030',
+  locate: '📍 Use my location', locating: 'Finding you…', far: 'You seem to be outside the area this map covers ({area}).',
+  noloc: 'Location is not available. Please type a name instead.', none: 'No match. Try a nearby village name.',
+  biggest: 'Largest water bodies', lake: 'Lake', tank: 'Tank', river: 'River / canal',
+  tank_near: 'Tank near {p}', lake_near: 'Lake near {p}', code: 'Water body {id}', from_town: '{km} km from {t}',
+  km_from: '{km} km from {p}',
+  st_full: 'Full', st_mostly: 'Mostly full (about ¾)', st_half: 'About half full', st_low: 'Low (about ¼)',
+  st_dry: 'Nearly dry', st_nodata: 'Not seen on this date',
+  on_date: 'On {d}', pct_outline: '{p}% of the mapped lake area had water — about {a} acres.',
+  pct_season: '{p}% of the most water seen here this monsoon — about {a} acres.',
+  trend: 'Trend', tr_up: '▲ Filling up', tr_down: '▼ Going down', tr_flat: '● About the same', tr_na: 'Not enough passes',
+  was: 'was {p}% on {d}',
+  sure: 'How sure', cf_good: 'Good', cf_fair: 'Fair', cf_check: 'Please check', cf_unknown: 'Unknown',
+  cm_good: 'Radar sees this water body clearly.',
+  cm_fair_lake: 'Part of the mapped lake never showed water this season. It may be low, or covered by weeds.',
+  cm_check: 'Weeds, algae or shallow water may hide water from radar. Look at a recent photo before deciding.',
+  cm_norad: 'The satellite did not cover most of this lake.',
+  cm_partial: 'On this date part of it was not seen, or wind made the water rough.',
+  floods: 'Flooding nearby', fl_none: 'No flooded land seen within 2 km.', fl_some: 'Possible flooded land within 2 km:',
+  season: 'This monsoon', basis_outline: '“Full” = the lake’s mapped outline (OpenStreetMap).',
+  basis_season: '“Full” = the largest water area radar saw here this monsoon. There is no official full-tank line for it yet.',
+  share: 'Share', copied: 'Link copied', onmap: 'See on map', close: 'Close',
+  disclaim: 'Satellite estimate, not an official government figure. Radar sees water area, not depth. Check locally before taking decisions.',
+  date: 'Date', s_bodies: 'water bodies seen', s_water: 'hectares of water', s_flood: 'ha possible flooding',
+  lay_floods: 'Flood signs', lay_crop: 'Water on cropland (paddy?)', lay_inner: 'Radar tanks inside lakes',
+  table: 'All water bodies', all: 'All', tq: 'Filter by name…',
+  c_name: 'Name', c_type: 'Type', c_area: 'Full area (ha)', c_water: 'Water (ha)', c_fill: 'Fill', c_status: 'Status', c_sure: 'Sure',
+  csv_date: '⬇ This date (CSV)', csv_all: '⬇ Whole season (CSV)', fill_pct: 'fill %', water_ha: 'water (ha)',
+  legend_title: 'Fill on this date', lg_flood: 'possible flooding', lg_crop: 'water on cropland',
+  a_title: 'Jalnetra: a cloud-proof eye on tanks and floods',
+  a_lead: 'Telangana depends on thousands of village irrigation tanks. During the monsoon, when people most need to know how full they are, clouds blind ordinary satellite photos. Radar sees through cloud, day or night. Jalnetra turns free radar images into a tank-by-tank record of filling and flooding.',
+  a_how: 'How it works',
+  steps: [['Radar images', 'Free satellite radar (ISRO EOS-04, ESA Sentinel-1) passes every 12–17 days, through cloud.'],
+          ['Find the water', 'Calm water reflects radar away, so it is the darkest thing in the image. A threshold set automatically for each pass marks it.'],
+          ['Measure each tank', 'Water area is tracked for every tank and mapped lake across the season. Fill = water area ÷ full area.'],
+          ['Flag what is new', 'Water that appears after rain outside tanks is a flood sign. Paddy fields are separated out using land-cover maps.']],
+  a_ev: 'How accurate is it?', a_evsub: 'Measured on this data set. Numbers come from the project’s own test reports.',
+  ev_optical: 'Matches clear-sky photos', ev_optical_t: 'Lake water area vs Sentinel-2 optical on {n} cloud-free lake-dates: R² {r2}. Typical lake error {mae} ha.',
+  ev_sensors: 'Two satellites agree', ev_sensors_t: 'ISRO EOS-04 vs ESA Sentinel-1 on {n} lake-dates: R² {r2}. Sentinel-1 reads about {b} points more lake cover.',
+  ev_event: 'Saw a real flood', ev_event_t: 'Cyclone Montha ({pre} → {post}): {nw} ha of new water, against {bw} ha in a normal fortnight. Farm flooding clearly; town streets poorly.',
+  ev_acc: 'Checked point by point', ev_acc_t: '{n} random points checked by eye on a satellite photo: about {u}% of what the map calls water was water or water weeds (range {lo}–{hi}%).',
+  a_limits: 'What it cannot do (yet)',
+  limits: ['It measures water area, not depth or volume. Volume needs each tank’s capacity record.',
+           'Weed- or algae-covered water can look like land to radar. Such lakes are flagged “please check”.',
+           'Flooding inside towns is hard to see: buildings confuse the radar.',
+           'This page is a record of the {season} monsoon, not a live service.',
+           'Without official full-tank outlines, “full” for radar-found tanks means the most water seen this season.'],
+  a_read: 'How to read the colours', a_credits: 'Data, code and credits',
+  credits: 'Radar: ISRO EOS-04 (Bhoonidhi, NRSC) and ESA Copernicus Sentinel-1 (via Microsoft Planetary Computer). Optical check: Sentinel-2 (Earth Search). Land cover: ESA WorldCover. Maps, lake outlines and place names: © OpenStreetMap contributors. Open-source code: {repo}.',
+  built: 'Built by {a}.', version: 'Jalnetra {v} · data from {s} · page built {g}', fix: 'Spotted a wrong name or translation? Tell us on GitHub.'
+ },
+ te: {
+  tagline: 'చెరువులు, వరదలపై ఉపగ్రహ నిఘా', tab_simple: 'నా చెరువు', tab_map: 'మ్యాప్ & డేటా', tab_about: 'ఇది ఎలా పనిచేస్తుంది',
+  notice: '{area} ప్రాంతంలో {season} వర్షాకాలం ({from} – {to}) ఉపగ్రహ రాడార్ చిత్రాల నుండి. ఇది ఆ సీజన్ రికార్డు, ప్రస్తుత సమాచారం కాదు.',
+  q: 'మీ చెరువు ఎంత నిండింది?', qsub: 'మీ గ్రామం, సరస్సు లేదా చెరువు పేరు టైప్ చేయండి.', ph: 'ఉదా: భద్రకాళి, రంగంపేట, T030',
+  locate: '📍 నా లొకేషన్ వాడండి', locating: 'మీ స్థానం వెతుకుతోంది…', far: 'మీరు ఈ మ్యాప్ పరిధి ({area}) బయట ఉన్నట్లున్నారు.',
+  noloc: 'లొకేషన్ అందుబాటులో లేదు. దయచేసి పేరు టైప్ చేయండి.', none: 'ఏదీ దొరకలేదు. దగ్గరి గ్రామం పేరుతో ప్రయత్నించండి.',
+  biggest: 'పెద్ద నీటి వనరులు', lake: 'సరస్సు', tank: 'చెరువు', river: 'నది / కాలువ',
+  tank_near: '{p} దగ్గర చెరువు', lake_near: '{p} దగ్గర సరస్సు', code: 'నీటి వనరు {id}', from_town: '{t} నుండి {km} కి.మీ.',
+  km_from: '{p} నుండి {km} కి.మీ.',
+  st_full: 'నిండుగా ఉంది', st_mostly: 'దాదాపు నిండింది (సుమారు ముప్పావు)', st_half: 'సుమారు సగం నిండింది', st_low: 'తక్కువ నీరు (సుమారు పావు)',
+  st_dry: 'దాదాపు ఎండిపోయింది', st_nodata: 'ఈ తేదీన కనిపించలేదు',
+  on_date: '{d} నాటికి', pct_outline: 'మ్యాప్‌లోని సరస్సు విస్తీర్ణంలో {p}% లో నీరు ఉంది — సుమారు {a} ఎకరాలు.',
+  pct_season: 'ఈ వర్షాకాలంలో ఇక్కడ కనిపించిన గరిష్ఠ నీటిలో {p}% — సుమారు {a} ఎకరాలు.',
+  trend: 'ధోరణి', tr_up: '▲ నిండుతోంది', tr_down: '▼ తగ్గుతోంది', tr_flat: '● దాదాపు అలాగే ఉంది', tr_na: 'తగినన్ని చిత్రాలు లేవు',
+  was: '{d} న {p}% ఉండేది',
+  sure: 'ఎంత నమ్మదగినది', cf_good: 'బాగుంది', cf_fair: 'పర్వాలేదు', cf_check: 'దయచేసి సరిచూడండి', cf_unknown: 'తెలియదు',
+  cm_good: 'రాడార్ ఈ నీటి వనరును స్పష్టంగా చూస్తోంది.',
+  cm_fair_lake: 'మ్యాప్‌లోని సరస్సులో కొంత భాగంలో ఈ సీజన్‌లో ఎప్పుడూ నీరు కనిపించలేదు. నీరు తక్కువగా ఉండవచ్చు, లేదా గుర్రపుడెక్క వంటి కలుపు కప్పి ఉండవచ్చు.',
+  cm_check: 'కలుపు మొక్కలు, నాచు లేదా లోతు తక్కువ నీరు రాడార్‌కు నీటిని కనిపించకుండా చేయవచ్చు. నిర్ణయానికి ముందు ఇటీవలి ఫోటో చూడండి.',
+  cm_norad: 'ఈ సరస్సులో ఎక్కువ భాగాన్ని ఉపగ్రహం కవర్ చేయలేదు.',
+  cm_partial: 'ఈ తేదీన కొంత భాగం కనిపించలేదు, లేదా గాలి వల్ల నీరు అలజడిగా ఉంది.',
+  floods: 'దగ్గరలో వరద', fl_none: '2 కి.మీ. లోపు వరద నీరు కనిపించలేదు.', fl_some: '2 కి.మీ. లోపు వరద నీరు ఉండి ఉండవచ్చు:',
+  season: 'ఈ వర్షాకాలం', basis_outline: '“నిండుగా” = మ్యాప్‌లో (OpenStreetMap) గీసిన సరస్సు హద్దు.',
+  basis_season: '“నిండుగా” = ఈ వర్షాకాలంలో రాడార్ ఇక్కడ చూసిన గరిష్ఠ నీటి విస్తీర్ణం. దీనికి ఇంకా అధికారిక పూర్తి-చెరువు హద్దు లేదు.',
+  share: 'షేర్ చేయండి', copied: 'లింక్ కాపీ అయింది', onmap: 'మ్యాప్‌లో చూడండి', close: 'మూసివేయి',
+  disclaim: 'ఇది ఉపగ్రహ అంచనా, ప్రభుత్వ అధికారిక సంఖ్య కాదు. రాడార్ నీటి విస్తీర్ణం చూస్తుంది, లోతు కాదు. నిర్ణయాలకు ముందు స్థానికంగా సరిచూడండి.',
+  date: 'తేదీ', s_bodies: 'కనిపించిన నీటి వనరులు', s_water: 'హెక్టార్ల నీరు', s_flood: 'హెక్టార్లు వరద అవకాశం',
+  lay_floods: 'వరద సూచనలు', lay_crop: 'పొలాల్లో నీరు (వరి?)', lay_inner: 'సరస్సుల లోపలి రాడార్ చెరువులు',
+  table: 'అన్ని నీటి వనరులు', all: 'అన్నీ', tq: 'పేరుతో వెతకండి…',
+  c_name: 'పేరు', c_type: 'రకం', c_area: 'పూర్తి విస్తీర్ణం (హె.)', c_water: 'నీరు (హె.)', c_fill: 'నిండినది', c_status: 'స్థితి', c_sure: 'నమ్మకం',
+  csv_date: '⬇ ఈ తేదీ (CSV)', csv_all: '⬇ మొత్తం సీజన్ (CSV)', fill_pct: 'నిండినది %', water_ha: 'నీరు (హె.)',
+  legend_title: 'ఈ తేదీన నిండిన స్థాయి', lg_flood: 'వరద అవకాశం', lg_crop: 'పొలాల్లో నీరు',
+  a_title: 'జలనేత్ర: మేఘాలు అడ్డుకోలేని చెరువుల, వరదల నిఘా',
+  a_lead: 'తెలంగాణ వేలాది గ్రామ చెరువులపై ఆధారపడి ఉంది. వర్షాకాలంలో, చెరువులు ఎంత నిండాయో తెలుసుకోవాల్సిన సమయంలోనే, మేఘాల వల్ల సాధారణ ఉపగ్రహ ఫోటోలు పనికిరావు. రాడార్ మేఘాల గుండా, రాత్రింబవళ్లు చూస్తుంది. జలనేత్ర ఉచిత రాడార్ చిత్రాలను ప్రతి చెరువు నిండిన, వరదల రికార్డుగా మారుస్తుంది.',
+  a_how: 'ఇది ఎలా పనిచేస్తుంది',
+  steps: [['రాడార్ చిత్రాలు', 'ఉచిత ఉపగ్రహ రాడార్ (ఇస్రో EOS-04, ESA సెంటినెల్-1) ప్రతి 12–17 రోజులకు, మేఘాల గుండా చిత్రాలు తీస్తుంది.'],
+          ['నీటిని గుర్తించడం', 'ప్రశాంతమైన నీరు రాడార్‌ను దూరంగా ప్రతిబింబిస్తుంది, కాబట్టి చిత్రంలో అది అత్యంత చీకటిగా కనిపిస్తుంది. ప్రతి చిత్రానికి ఆటోమేటిక్‌గా నిర్ణయించే హద్దు దాన్ని గుర్తిస్తుంది.'],
+          ['ప్రతి చెరువు కొలత', 'సీజన్ అంతా ప్రతి చెరువు, సరస్సులో నీటి విస్తీర్ణం గమనిస్తాం. నిండినది = నీటి విస్తీర్ణం ÷ పూర్తి విస్తీర్ణం.'],
+          ['కొత్త నీటిని గుర్తించడం', 'వర్షం తర్వాత చెరువుల బయట కొత్తగా కనిపించే నీరు వరద సూచన. భూవినియోగ మ్యాప్‌తో వరి పొలాలను వేరు చేస్తాం.']],
+  a_ev: 'ఇది ఎంత కచ్చితమైనది?', a_evsub: 'ఈ డేటాపై కొలిచినవి. సంఖ్యలు ప్రాజెక్టు స్వంత పరీక్ష నివేదికల నుండి.',
+  ev_optical: 'మేఘాలు లేని ఫోటోలతో సరిపోలుతుంది', ev_optical_t: 'సెంటినెల్-2 ఫోటోలతో {n} సరస్సు-తేదీలపై పోలిక: R² {r2}. సాధారణ తేడా {mae} హెక్టార్లు.',
+  ev_sensors: 'రెండు ఉపగ్రహాలు ఏకీభవిస్తున్నాయి', ev_sensors_t: 'ఇస్రో EOS-04 vs ESA సెంటినెల్-1, {n} సరస్సు-తేదీలు: R² {r2}. సెంటినెల్-1 సుమారు {b} పాయింట్లు ఎక్కువ నీరు చూపుతుంది.',
+  ev_event: 'నిజమైన వరదను గుర్తించింది', ev_event_t: 'మొంథా తుఫాను ({pre} → {post}): {nw} హెక్టార్ల కొత్త నీరు; సాధారణ పక్షంలో {bw} హెక్టార్లు మాత్రమే. పొలాల వరద స్పష్టంగా; పట్టణ వీధులు సరిగ్గా కాదు.',
+  ev_acc: 'పాయింట్ వారీగా తనిఖీ', ev_acc_t: '{n} యాదృచ్ఛిక పాయింట్లను ఫోటోపై కంటితో తనిఖీ చేశాం: మ్యాప్ నీరు అన్న వాటిలో సుమారు {u}% నిజంగా నీరు లేదా నీటి కలుపు (పరిధి {lo}–{hi}%).',
+  a_limits: 'ఇది (ఇంకా) చేయలేనివి',
+  limits: ['ఇది నీటి విస్తీర్ణం కొలుస్తుంది, లోతు లేదా పరిమాణం కాదు. పరిమాణానికి ప్రతి చెరువు సామర్థ్య రికార్డు కావాలి.',
+           'కలుపు లేదా నాచు కప్పిన నీరు రాడార్‌కు నేలలా కనిపించవచ్చు. అలాంటి సరస్సులకు “సరిచూడండి” అని గుర్తు పెడతాం.',
+           'పట్టణాల్లో వరద చూడటం కష్టం: భవనాలు రాడార్‌ను గందరగోళపరుస్తాయి.',
+           'ఈ పేజీ {season} వర్షాకాలపు రికార్డు, ప్రత్యక్ష సేవ కాదు.',
+           'అధికారిక పూర్తి-చెరువు హద్దులు లేనప్పుడు, రాడార్ కనుగొన్న చెరువులకు “నిండుగా” అంటే ఈ సీజన్‌లో కనిపించిన గరిష్ఠ నీరు.'],
+  a_read: 'రంగులు ఎలా చదవాలి', a_credits: 'డేటా, కోడ్, కృతజ్ఞతలు',
+  credits: 'రాడార్: ఇస్రో EOS-04 (భూనిధి, NRSC), ESA కోపర్నికస్ సెంటినెల్-1 (Microsoft Planetary Computer ద్వారా). ఫోటో తనిఖీ: సెంటినెల్-2 (Earth Search). భూవినియోగం: ESA WorldCover. మ్యాప్‌లు, సరస్సు హద్దులు, ఊరి పేర్లు: © OpenStreetMap contributors. ఓపెన్-సోర్స్ కోడ్: {repo}.',
+  built: 'రూపొందించినవారు: {a}.', version: 'జలనేత్ర {v} · డేటా {s} నుండి · పేజీ తయారైనది {g}', fix: 'పేరు లేదా అనువాదం తప్పుగా ఉందా? GitHub లో తెలియజేయండి.'
+ },
+ hi: {
+  tagline: 'तालाबों और बाढ़ पर उपग्रह की नज़र', tab_simple: 'मेरा तालाब', tab_map: 'नक्शा और डेटा', tab_about: 'यह कैसे काम करता है',
+  notice: '{area} में {season} के मानसून ({from} – {to}) की उपग्रह रडार तस्वीरों से। यह उस मौसम का रिकॉर्ड है, अभी की जानकारी नहीं।',
+  q: 'आपका तालाब कितना भरा था?', qsub: 'अपने गाँव, झील या तालाब का नाम लिखें।', ph: 'जैसे: भद्रकाली, रंगमपेट, T030',
+  locate: '📍 मेरी लोकेशन से', locating: 'आपकी जगह ढूँढ रहे हैं…', far: 'आप इस नक्शे के क्षेत्र ({area}) से बाहर लगते हैं।',
+  noloc: 'लोकेशन उपलब्ध नहीं है। कृपया नाम लिखें।', none: 'कुछ नहीं मिला। पास के गाँव का नाम आज़माएँ।',
+  biggest: 'सबसे बड़े जलाशय', lake: 'झील', tank: 'तालाब', river: 'नदी / नहर',
+  tank_near: '{p} के पास तालाब', lake_near: '{p} के पास झील', code: 'जलाशय {id}', from_town: '{t} से {km} कि.मी.',
+  km_from: '{p} से {km} कि.मी.',
+  st_full: 'भरा हुआ', st_mostly: 'ज़्यादातर भरा (लगभग ¾)', st_half: 'लगभग आधा भरा', st_low: 'कम पानी (लगभग ¼)',
+  st_dry: 'लगभग सूखा', st_nodata: 'इस तारीख को नहीं दिखा',
+  on_date: '{d} को', pct_outline: 'नक्शे में दर्ज झील के {p}% हिस्से में पानी था — लगभग {a} एकड़।',
+  pct_season: 'इस मानसून में यहाँ दिखे सबसे ज़्यादा पानी का {p}% — लगभग {a} एकड़।',
+  trend: 'रुझान', tr_up: '▲ भर रहा है', tr_down: '▼ घट रहा है', tr_flat: '● लगभग वैसा ही', tr_na: 'पर्याप्त तस्वीरें नहीं',
+  was: '{d} को {p}% था',
+  sure: 'कितना भरोसेमंद', cf_good: 'अच्छा', cf_fair: 'ठीक-ठाक', cf_check: 'कृपया जाँचें', cf_unknown: 'पता नहीं',
+  cm_good: 'रडार इस जलाशय को साफ़ देख रहा है।',
+  cm_fair_lake: 'नक्शे वाली झील के कुछ हिस्से में इस मौसम में कभी पानी नहीं दिखा। पानी कम हो सकता है, या जलकुंभी जैसी खरपतवार ढके हो सकती है।',
+  cm_check: 'खरपतवार, काई या उथला पानी रडार से पानी छिपा सकते हैं। फ़ैसले से पहले हाल की कोई तस्वीर देखें।',
+  cm_norad: 'उपग्रह ने इस झील का ज़्यादातर हिस्सा कवर नहीं किया।',
+  cm_partial: 'इस तारीख को इसका कुछ हिस्सा नहीं दिखा, या हवा से पानी में लहरें थीं।',
+  floods: 'आसपास बाढ़', fl_none: '2 कि.मी. के अंदर बाढ़ का पानी नहीं दिखा।', fl_some: '2 कि.मी. के अंदर संभावित बाढ़ का पानी:',
+  season: 'यह मानसून', basis_outline: '“भरा” = नक्शे (OpenStreetMap) में दर्ज झील की सीमा।',
+  basis_season: '“भरा” = इस मानसून में रडार को यहाँ दिखा सबसे बड़ा पानी का क्षेत्र। इसकी कोई आधिकारिक पूर्ण-तालाब सीमा अभी नहीं है।',
+  share: 'शेयर करें', copied: 'लिंक कॉपी हो गया', onmap: 'नक्शे पर देखें', close: 'बंद करें',
+  disclaim: 'यह उपग्रह से अनुमान है, सरकारी आधिकारिक आँकड़ा नहीं। रडार पानी का क्षेत्र देखता है, गहराई नहीं। फ़ैसले से पहले स्थानीय रूप से जाँच लें।',
+  date: 'तारीख', s_bodies: 'दिखे जलाशय', s_water: 'हेक्टेयर पानी', s_flood: 'हेक्टेयर संभावित बाढ़',
+  lay_floods: 'बाढ़ के संकेत', lay_crop: 'खेतों में पानी (धान?)', lay_inner: 'झीलों के अंदर के रडार तालाब',
+  table: 'सभी जलाशय', all: 'सभी', tq: 'नाम से छाँटें…',
+  c_name: 'नाम', c_type: 'प्रकार', c_area: 'पूरा क्षेत्र (हे.)', c_water: 'पानी (हे.)', c_fill: 'भराव', c_status: 'स्थिति', c_sure: 'भरोसा',
+  csv_date: '⬇ यह तारीख (CSV)', csv_all: '⬇ पूरा मौसम (CSV)', fill_pct: 'भराव %', water_ha: 'पानी (हे.)',
+  legend_title: 'इस तारीख का भराव', lg_flood: 'संभावित बाढ़', lg_crop: 'खेतों में पानी',
+  a_title: 'जलनेत्र: तालाबों और बाढ़ पर बादलों से बेपरवाह नज़र',
+  a_lead: 'तेलंगाना हज़ारों गाँव के सिंचाई तालाबों पर निर्भर है। मानसून में, जब सबसे ज़्यादा जानना होता है कि तालाब कितने भरे हैं, बादल आम उपग्रह तस्वीरों को अंधा कर देते हैं। रडार बादलों के पार, दिन-रात देखता है। जलनेत्र मुफ़्त रडार तस्वीरों से हर तालाब के भरने और बाढ़ का रिकॉर्ड बनाता है।',
+  a_how: 'यह कैसे काम करता है',
+  steps: [['रडार तस्वीरें', 'मुफ़्त उपग्रह रडार (इसरो EOS-04, ESA सेंटिनल-1) हर 12–17 दिन में, बादलों के पार तस्वीर लेता है।'],
+          ['पानी पहचानना', 'शांत पानी रडार को दूर परावर्तित करता है, इसलिए तस्वीर में वह सबसे गहरा दिखता है। हर तस्वीर के लिए अपने-आप तय सीमा उसे चिह्नित करती है।'],
+          ['हर तालाब का माप', 'पूरे मौसम में हर तालाब और झील के पानी का क्षेत्र देखा जाता है। भराव = पानी का क्षेत्र ÷ पूरा क्षेत्र।'],
+          ['नया पानी पकड़ना', 'बारिश के बाद तालाबों के बाहर नया दिखा पानी बाढ़ का संकेत है। भूमि-उपयोग नक्शे से धान के खेत अलग किए जाते हैं।']],
+  a_ev: 'यह कितना सटीक है?', a_evsub: 'इसी डेटा पर मापा गया। आँकड़े प्रोजेक्ट की अपनी जाँच रिपोर्टों से।',
+  ev_optical: 'साफ़ आसमान की तस्वीरों से मेल', ev_optical_t: 'सेंटिनल-2 तस्वीरों से {n} झील-तारीखों पर तुलना: R² {r2}। सामान्य अंतर {mae} हेक्टेयर।',
+  ev_sensors: 'दो उपग्रह सहमत', ev_sensors_t: 'इसरो EOS-04 बनाम ESA सेंटिनल-1, {n} झील-तारीखें: R² {r2}। सेंटिनल-1 लगभग {b} अंक ज़्यादा पानी दिखाता है।',
+  ev_event: 'असली बाढ़ पकड़ी', ev_event_t: 'चक्रवात मोंथा ({pre} → {post}): {nw} हेक्टेयर नया पानी, जबकि सामान्य पखवाड़े में {bw} हेक्टेयर। खेतों की बाढ़ साफ़; शहर की गलियाँ कमज़ोर।',
+  ev_acc: 'बिंदु-दर-बिंदु जाँच', ev_acc_t: '{n} यादृच्छिक बिंदु तस्वीर पर आँख से जाँचे: नक्शे ने जिसे पानी कहा उसमें लगभग {u}% सचमुच पानी या जलीय खरपतवार था (दायरा {lo}–{hi}%)।',
+  a_limits: 'यह (अभी) क्या नहीं कर सकता',
+  limits: ['यह पानी का क्षेत्र मापता है, गहराई या आयतन नहीं। आयतन के लिए हर तालाब की क्षमता का रिकॉर्ड चाहिए।',
+           'खरपतवार या काई से ढका पानी रडार को ज़मीन जैसा दिख सकता है। ऐसी झीलों पर “कृपया जाँचें” लिखा जाता है।',
+           'शहरों के अंदर बाढ़ देखना मुश्किल है: इमारतें रडार को भ्रमित करती हैं।',
+           'यह पेज {season} के मानसून का रिकॉर्ड है, लाइव सेवा नहीं।',
+           'आधिकारिक पूर्ण-तालाब सीमाओं के बिना, रडार से मिले तालाबों के लिए “भरा” का मतलब इस मौसम में दिखा सबसे ज़्यादा पानी है।'],
+  a_read: 'रंग कैसे पढ़ें', a_credits: 'डेटा, कोड और आभार',
+  credits: 'रडार: इसरो EOS-04 (भूनिधि, NRSC) और ESA कोपरनिकस सेंटिनल-1 (Microsoft Planetary Computer के ज़रिए)। फ़ोटो जाँच: सेंटिनल-2 (Earth Search)। भूमि-उपयोग: ESA WorldCover। नक्शे, झील सीमाएँ और जगहों के नाम: © OpenStreetMap contributors। ओपन-सोर्स कोड: {repo}।',
+  built: 'बनाया: {a}।', version: 'जलनेत्र {v} · डेटा {s} से · पेज बना {g}', fix: 'कोई नाम या अनुवाद गलत है? GitHub पर बताएँ।'
+ }
+};
+
+// ------------------------------------------------------------------ state ----
+let lang = 'en', view = 'simple', cur = N - 1, selected = null;
+try { const s = localStorage.getItem('jalnetra_lang'); if (s && T[s]) lang = s; } catch (e) {}
+const nav = (navigator.language || '').slice(0, 2);
+if (!localStorageHas() && T[nav]) lang = nav;
+function localStorageHas() { try { return !!localStorage.getItem('jalnetra_lang'); } catch (e) { return false; } }
+readHash();
+
+const E = D.entries;
+const byId = Object.fromEntries(E.map(e => [e.id, e]));
+// Public list: mapped lakes + radar tanks that are not inside a mapped lake (rivers left out).
+const PUBLIC = E.filter(e => !(e.type === 'tank' && (e.lake || e.kind === 'river')));
+
+// ------------------------------------------------------------------ helpers ----
+const t = (k, v) => { let s = (T[lang][k] ?? T.en[k] ?? k); if (v) for (const [a, b] of Object.entries(v)) s = s.split('{' + a + '}').join(b); return s; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtD = (iso, opt) => new Intl.DateTimeFormat(LOCALE[lang], opt || { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso + 'T00:00:00'));
+const fmtN = (x, d = 0) => new Intl.NumberFormat(LOCALE[lang], { maximumFractionDigits: d, minimumFractionDigits: d }).format(x);
+const nm = (o) => o ? (o[lang] || o.en) : '';
+function displayName(e) {
+  if (e.name) return nm(e.name);
+  if (e.near) return t(e.type === 'lake' ? 'lake_near' : 'tank_near', { p: nm(e.near) });
+  return t('code', { id: e.id });
+}
+function subLine(e) {
+  const bits = [];
+  if (e.near && e.near_km != null) bits.push(t('km_from', { km: fmtN(e.near_km, 1), p: nm(e.near) }));
+  if (e.town && (!e.near || nm(e.town) !== nm(e.near))) bits.push(t('from_town', { km: fmtN(e.town_km, 1), t: nm(e.town) }));
+  bits.push(e.id);
+  return bits.join(' · ');
+}
+const STATUS = ['full', 'mostly', 'half', 'low', 'dry', 'nodata'];
+const status = f => f == null ? 'nodata' : f >= .85 ? 'full' : f >= .6 ? 'mostly' : f >= .35 ? 'half' : f >= .1 ? 'low' : 'dry';
+const color = s => getComputedStyle(document.documentElement).getPropertyValue('--' + s).trim();
+const COLORS = Object.fromEntries(STATUS.concat(['good', 'fair', 'check', 'flood', 'crop']).map(s => [s, color(s)]));
+function lastValid(e, upto = N - 1) { for (let i = upto; i >= 0; i--) if (e.fill[i] != null) return i; return -1; }
+function trend(e, i) {
+  if (i < 0) return null;
+  const ti = new Date(DATES[i]).getTime();
+  let j = -1;
+  for (let k = i - 1; k >= 0; k--) if (e.fill[k] != null && ti - new Date(DATES[k]).getTime() >= 25 * 864e5) { j = k; break; }
+  if (j < 0) for (let k = 0; k < i; k++) if (e.fill[k] != null) { j = k; break; }
+  if (j < 0) return null;
+  const dlt = e.fill[i] - e.fill[j];
+  return { dir: dlt > .1 ? 'up' : dlt < -.1 ? 'down' : 'flat', j };
+}
+function confidence(e, i) {
+  let lvl = 'good', msg = 'cm_good';
+  if (e.type === 'lake') {
+    if (e.flag === 'check_optical') { lvl = 'check'; msg = 'cm_check'; }
+    else if (e.flag === 'partly_full') { lvl = 'fair'; msg = 'cm_fair_lake'; }
+    else if (e.flag === 'no_radar') { lvl = 'unknown'; msg = 'cm_norad'; }
+  }
+  const extra = (i >= 0 && e.q[i] === 1) ? 'cm_partial' : null;
+  if (extra && lvl === 'good') lvl = 'fair';
+  return { lvl, msg, extra };
+}
+const confColor = l => ({ good: COLORS.good, fair: COLORS.fair, check: COLORS.check, unknown: COLORS.nodata }[l]);
+function chip(s) { return `<span class="chip" style="background:${COLORS[s]}1f;color:${COLORS[s] === COLORS.half ? '#92400e' : COLORS[s]}"><span class="dot" style="background:${COLORS[s]}"></span>${esc(t('st_' + s))}</span>`; }
+function km(a, b, c, d) { const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
+function floodsNear(e, r = 2) {
+  const by = {};
+  for (const f of D.floods) if (f.k === 'flood' && km(e.lat, e.lon, f.lat, f.lon) <= r) by[f.d] = (by[f.d] || 0) + f.ha;
+  return Object.entries(by).map(([d, ha]) => ({ d: +d, ha })).sort((a, b) => a.d - b.d);
+}
+const typeLabel = e => t(e.kind === 'river' ? 'river' : e.type);
+
+// ------------------------------------------------------------------ chrome ----
+function setLang(l) {
+  lang = l; document.documentElement.lang = l;
+  try { localStorage.setItem('jalnetra_lang', l); } catch (e) {}
+  document.querySelectorAll('.langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+  renderAll(); writeHash();
+}
+function setView(v) {
+  view = v;
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'map') { ensureMap(); setTimeout(() => map.invalidateSize(), 50); }
+  writeHash();
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('lang') && T[h.get('lang')]) lang = h.get('lang');
+  if (h.get('view')) view = h.get('view');
+  if (h.get('id')) selected = h.get('id');
+}
+function writeHash() {
+  const h = new URLSearchParams({ view, lang });
+  if (selected) h.set('id', selected);
+  history.replaceState(null, '', '#' + h.toString());
+}
+function renderChrome() {
+  const season = DATES.length ? DATES[0].slice(0, 4) : '';
+  document.getElementById('t-tagline').textContent = t('tagline');
+  ['simple', 'map', 'about'].forEach(v => document.getElementById('tab-' + v).textContent = t('tab_' + v));
+  document.getElementById('t-notice').textContent = N ? t('notice', { season, from: fmtD(DATES[0]), to: fmtD(DATES[N - 1]), area: M.area }) : '';
+  document.getElementById('t-q').textContent = t('q');
+  document.getElementById('t-qsub').textContent = t('qsub');
+  document.getElementById('q').placeholder = t('ph');
+  document.getElementById('locate').textContent = t('locate');
+  document.getElementById('t-biggest').textContent = t('biggest');
+  const f = document.getElementById('foot');
+  f.innerHTML = `${M.author ? esc(t('built', { a: M.author })) + ' ' : ''}${esc(t('version', { v: M.version, s: M.sensor, g: M.generated }))}<br>` +
+    `<a href="${esc(M.repo)}" target="_blank" rel="noopener">GitHub</a> · <a href="${esc(M.repo)}/issues" target="_blank" rel="noopener">${esc(t('fix'))}</a> · © OpenStreetMap contributors`;
+}
+
+// ------------------------------------------------------------------ simple view ----
+function norm(s) { return String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, ''); }
+function haystack(e) {
+  const parts = [e.id];
+  for (const o of [e.name, e.near, e.town]) if (o) parts.push(o.en, o.te, o.hi);
+  return norm(parts.join(' '));
+}
+const HAY = Object.fromEntries(PUBLIC.map(e => [e.id, haystack(e)]));
+function listItem(e) {
+  const i = lastValid(e);
+  return `<li data-id="${esc(e.id)}"><div class="nm"><b>${esc(displayName(e))}</b><span class="small muted">${esc(typeLabel(e))} · ${esc(subLine(e))}</span></div>${chip(status(i >= 0 ? e.fill[i] : null))}</li>`;
+}
+function bindList(ul) { ul.querySelectorAll('li').forEach(li => li.onclick = () => select(li.dataset.id, true)); }
+function search() {
+  const q = norm(document.getElementById('q').value.trim());
+  const ul = document.getElementById('results');
+  document.getElementById('browse').style.display = (q || (selected && byId[selected])) ? 'none' : '';
+  if (!q) { ul.innerHTML = ''; return; }
+  const words = q.split(/\s+/);
+  const hits = PUBLIC.filter(e => words.every(w => HAY[e.id].includes(w)))
+    .sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (b.area_ha || 0) - (a.area_ha || 0)).slice(0, 12);
+  ul.innerHTML = hits.length ? hits.map(listItem).join('') : `<li style="cursor:default">${esc(t('none'))}</li>`;
+  bindList(ul);
+}
+function renderBiggest() {
+  const ul = document.getElementById('biggest');
+  ul.innerHTML = PUBLIC.slice().sort((a, b) => (b.area_ha || 0) - (a.area_ha || 0)).slice(0, 8).map(listItem).join('');
+  bindList(ul);
+}
+function strip(e, sel) {
+  const bars = e.fill.map((f, i) => `<div class="${i === sel ? 'sel' : ''}" title="${esc(fmtD(DATES[i]))}: ${f == null ? '–' : Math.round(f * 100) + '%'}" style="height:${f == null ? 2 : Math.max(3, f * 100)}%;background:${COLORS[status(f)]}"></div>`).join('');
+  const labs = DATES.map((d, i) => `<span>${i === 0 || DATES[i - 1].slice(5, 7) !== d.slice(5, 7) ? esc(fmtD(d, { month: 'short' })) : ''}</span>`).join('');
+  return `<div class="strip">${bars}</div><div class="striplab">${labs}</div>`;
+}
+function cardHTML(e, i, opts = {}) {
+  const f = i >= 0 ? e.fill[i] : null, s = status(f);
+  const tr = trend(e, i), cf = confidence(e, i), fl = floodsNear(e);
+  const pct = f == null ? 0 : Math.round(f * 100);
+  const acres = i >= 0 && e.water[i] != null ? fmtN(e.water[i] * ACRE) : '–';
+  const trTxt = !tr ? t('tr_na') : `${t('tr_' + tr.dir)} <span class="muted small">(${esc(t('was', { p: Math.round(e.fill[tr.j] * 100), d: fmtD(DATES[tr.j], { day: 'numeric', month: 'short' }) }))})</span>`;
+  const flTxt = !fl.length ? esc(t('fl_none')) : esc(t('fl_some')) + ' ' + fl.map(x => `${esc(fmtD(DATES[x.d], { day: 'numeric', month: 'short' }))} (${fmtN(x.ha * ACRE)} ${lang === 'en' ? 'acres' : lang === 'te' ? 'ఎకరాలు' : 'एकड़'})`).join(', ');
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
+      <div style="min-width:0;flex:1"><h2 style="margin:0">${esc(displayName(e))}</h2><div class="small muted">${esc(typeLabel(e))} · ${esc(subLine(e))}</div></div>
+      ${opts.close ? `<button class="btn" id="cardclose" aria-label="${esc(t('close'))}">✕</button>` : ''}
+    </div>
+    <div class="big" style="color:${s === 'half' ? '#b45309' : COLORS[s]}">${esc(t('st_' + s))}</div>
+    <div class="gauge"><div style="width:${pct}%;background:${COLORS[s]}"></div></div>
+    <div>${i >= 0 ? `<b>${esc(t('on_date', { d: fmtD(DATES[i]) }))}:</b> ${esc(t(e.basis === 'outline' ? 'pct_outline' : 'pct_season', { p: pct, a: acres }))}` : esc(t('st_nodata'))}</div>
+    <div class="facts">
+      <span class="k">${esc(t('trend'))}</span><span>${trTxt}</span>
+      <span class="k">${esc(t('sure'))}</span><span><span class="chip" style="background:${confColor(cf.lvl)}1f;color:${confColor(cf.lvl)}"><span class="dot" style="background:${confColor(cf.lvl)}"></span>${esc(t('cf_' + cf.lvl))}</span>
+        <span class="small">${esc(t(cf.msg))}${cf.extra ? ' ' + esc(t(cf.extra)) : ''}</span></span>
+      <span class="k">${esc(t('floods'))}</span><span class="small">${flTxt}</span>
+    </div>
+    <h3 style="margin-top:14px">${esc(t('season'))}</h3>
+    ${strip(e, i)}
+    ${opts.mini ? '<div id="mini"></div>' : ''}
+    ${opts.chart ? lineChart(e) : ''}
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="sharebtn">${esc(t('share'))}</button>
+      ${opts.onmap ? `<button class="btn" id="onmapbtn">${esc(t('onmap'))}</button>` : ''}
+      <span class="small muted" id="sharemsg"></span>
+    </div>
+    <div class="disclaim">${esc(t(e.basis === 'outline' ? 'basis_outline' : 'basis_season'))} ${esc(t('disclaim'))}</div>
+  </div>`;
+}
+let miniMap = null;
+function select(id, fromSimple) {
+  const e = byId[id]; if (!e) return;
+  selected = id; writeHash();
+  if (fromSimple || view === 'simple') renderCard(true);
+  if (view === 'map') { renderDetail(); highlight(); }
+}
+function renderCard(scroll) {
+  const box = document.getElementById('card');
+  const e = selected && byId[selected];
+  document.getElementById('browse').style.display = e ? 'none' : '';
+  if (!e) { box.innerHTML = ''; return; }
+  const i = lastValid(e);
+  box.innerHTML = cardHTML(e, i, { mini: true, onmap: true, close: true });
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('cardclose').onclick = () => { selected = null; writeHash(); renderCard(); };
+  document.getElementById('onmapbtn').onclick = () => { setView('map'); select(e.id); zoomTo(e.id); };
+  bindShare(e);
+  if (miniMap) { miniMap.remove(); miniMap = null; }
+  const g = D.geoms[e.id];
+  if (g && window.L) {
+    miniMap = L.map('mini', { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(miniMap);
+    const lyr = L.geoJSON(g, { style: { color: COLORS[status(i >= 0 ? e.fill[i] : null)], weight: 2, fillOpacity: .45 } }).addTo(miniMap);
+    miniMap.fitBounds(lyr.getBounds(), { padding: [12, 12], maxZoom: 16 });
+  }
+  if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function bindShare(e) {
+  const b = document.getElementById('sharebtn'); if (!b) return;
+  b.onclick = async () => {
+    const url = location.href;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Jalnetra · ' + displayName(e), url }); return; }
+      await navigator.clipboard.writeText(url);
+      document.getElementById('sharemsg').textContent = t('copied');
+    } catch (err) { document.getElementById('sharemsg').textContent = url; }
+  };
+}
+function locate() {
+  const msg = document.getElementById('locmsg');
+  if (!navigator.geolocation) { msg.textContent = t('noloc'); return; }
+  msg.textContent = t('locating');
+  navigator.geolocation.getCurrentPosition(p => {
+    const { latitude: la, longitude: lo } = p.coords;
+    const [w, s, e2, n] = M.bbox;
+    if (la < s - .1 || la > n + .1 || lo < w - .1 || lo > e2 + .1) { msg.textContent = t('far', { area: M.area }); return; }
+    msg.textContent = '';
+    const near = PUBLIC.map(e => [km(la, lo, e.lat, e.lon), e]).sort((a, b) => a[0] - b[0]).slice(0, 6);
+    const ul = document.getElementById('results');
+    ul.innerHTML = near.map(([d, e]) => listItem(e).replace('</span></div>', ` · ${fmtN(d, 1)} km</span></div>`)).join('');
+    bindList(ul);
+  }, () => { msg.textContent = t('noloc'); }, { enableHighAccuracy: false, timeout: 10000 });
+}
+
+// ------------------------------------------------------------------ map view ----
+let map = null, entryLayer = null, floodLayer = null, layersById = {};
+function ensureMap() {
+  if (map || !window.L) return;
+  map = L.map('map', { preferCanvas: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
+  const [w, s, e, n] = M.bbox;
+  map.fitBounds([[s, w], [n, e]], { padding: [10, 10] });
+  entryLayer = L.layerGroup().addTo(map);
+  floodLayer = L.layerGroup().addTo(map);
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); d.id = 'legend'; return d; };
+  legend.addTo(map);
+  drawEntries(); drawFloods(); renderLegend();
+}
+function visibleEntries() {
+  const inner = document.getElementById('lay-inner').checked;
+  return E.filter(e => e.kind !== 'river' && (inner || !(e.type === 'tank' && e.lake)));
+}
+function drawEntries() {
+  if (!map) return;
+  entryLayer.clearLayers(); layersById = {};
+  // lakes first (bigger, underneath), then tanks
+  const list = visibleEntries().slice().sort((a, b) => (a.type === 'lake' ? 0 : 1) - (b.type === 'lake' ? 0 : 1) || (b.area_ha || 0) - (a.area_ha || 0));
+  for (const e of list) {
+    const g = D.geoms[e.id]; if (!g) continue;
+    const s = status(e.fill[cur]);
+    const lyr = L.geoJSON(g, { style: { color: e.type === 'lake' ? '#0f172a' : COLORS[s], weight: e.type === 'lake' ? 1.5 : 1, dashArray: e.type === 'lake' ? '4 3' : null, fillColor: COLORS[s], fillOpacity: e.type === 'lake' ? .35 : .6 } });
+    lyr.on('click', () => select(e.id));
+    lyr.bindTooltip(`${esc(displayName(e))}: ${e.fill[cur] == null ? '–' : Math.round(e.fill[cur] * 100) + '%'}`, { sticky: true });
+    lyr.addTo(entryLayer); layersById[e.id] = lyr;
+  }
+  highlight();
+}
+function drawFloods() {
+  if (!map) return;
+  floodLayer.clearLayers();
+  const showF = document.getElementById('lay-floods').checked, showC = document.getElementById('lay-crop').checked;
+  for (const f of D.floods) {
+    if (f.d !== cur) continue;
+    if (f.k === 'flood' && !showF) continue;
+    if (f.k === 'cropland_water' && !showC) continue;
+    if (f.k !== 'flood' && f.k !== 'cropland_water') continue;
+    const c = f.k === 'flood' ? COLORS.flood : COLORS.crop;
+    L.geoJSON(f.g, { style: { color: c, weight: 1, fillColor: c, fillOpacity: .55 } })
+      .bindTooltip(`${esc(t(f.k === 'flood' ? 'lg_flood' : 'lg_crop'))} · ${fmtN(f.ha, 1)} ha`).addTo(floodLayer);
+  }
+}
+function highlight() {
+  for (const [id, l] of Object.entries(layersById)) l.setStyle({ weight: id === selected ? 4 : (byId[id].type === 'lake' ? 1.5 : 1) });
+}
+function zoomTo(id) { ensureMap(); const l = layersById[id]; if (l) map.fitBounds(l.getBounds(), { maxZoom: 15, padding: [20, 20] }); }
+function renderLegend() {
+  const d = document.getElementById('legend'); if (!d) return;
+  d.innerHTML = `<b>${esc(t('legend_title'))}</b><br>` + STATUS.map(s => `<span class="dot" style="background:${COLORS[s]}"></span>${esc(t('st_' + s))}`).join('<br>') +
+    `<br><span class="dot" style="background:${COLORS.flood}"></span>${esc(t('lg_flood'))}<br><span class="dot" style="background:${COLORS.crop}"></span>${esc(t('lg_crop'))}`;
+}
+function renderStats() {
+  const vis = visibleEntries().filter(e => !(e.type === 'tank' && e.lake));
+  const seen = vis.filter(e => e.fill[cur] != null);
+  const water = seen.reduce((s, e) => s + (e.water[cur] || 0), 0);
+  const fha = D.floods.filter(f => f.d === cur && f.k === 'flood').reduce((s, f) => s + f.ha, 0);
+  document.getElementById('s-bodies').textContent = fmtN(seen.length);
+  document.getElementById('s-water').textContent = fmtN(water);
+  document.getElementById('s-flood').textContent = fmtN(fha);
+}
+let sortKey = 'area', sortDir = -1;
+const COLS = [['name', 'c_name'], ['type', 'c_type'], ['area', 'c_area', 1], ['water', 'c_water', 1], ['fill', 'c_fill', 1], ['status', 'c_status'], ['sure', 'c_sure']];
+function tableRows() {
+  const fs = document.getElementById('fstatus').value, q = norm(document.getElementById('tq').value.trim());
+  return visibleEntries().map(e => ({ e, name: displayName(e), type: typeLabel(e), area: e.area_ha, water: e.water[cur], fill: e.fill[cur],
+    status: status(e.fill[cur]), sure: confidence(e, e.fill[cur] == null ? -1 : cur).lvl }))
+    .filter(r => (!fs || r.status === fs) && (!q || norm(r.name + ' ' + r.e.id + ' ' + (HAY[r.e.id] || '')).includes(q)))
+    .sort((a, b) => {
+      const x = a[sortKey], y = b[sortKey];
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), LOCALE[lang])) * sortDir;
+    });
+}
+function renderTable() {
+  document.getElementById('thead').innerHTML = COLS.map(([k, lab, num]) =>
+    `<th data-k="${k}" class="${num ? 'num' : ''}">${esc(t(lab))}${sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  document.querySelectorAll('#thead th').forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : (['name', 'type', 'status', 'sure'].includes(k) ? 1 : -1); sortKey = k; renderTable(); });
+  const rows = tableRows();
+  document.getElementById('tbody').innerHTML = rows.map(r => `<tr data-id="${esc(r.e.id)}"><td>${esc(r.name)}<div class="small muted">${esc(r.e.id)}</div></td><td>${esc(r.type)}</td>
+    <td class="num">${r.area == null ? '–' : fmtN(r.area, 1)}</td><td class="num">${r.water == null ? '–' : fmtN(r.water, 1)}</td>
+    <td class="num">${r.fill == null ? '–' : Math.round(r.fill * 100) + '%'}</td><td>${chip(r.status)}</td>
+    <td><span class="dot" style="background:${confColor(r.sure)}" title="${esc(t('cf_' + r.sure))}"></span></td></tr>`).join('');
+  document.querySelectorAll('#tbody tr').forEach(tr => tr.onclick = () => { select(tr.dataset.id); zoomTo(tr.dataset.id); });
+}
+function lineChart(e) {
+  const W = 320, H = 120, P = 24, pts = [];
+  e.fill.forEach((f, i) => { if (f != null) pts.push([P + (W - 2 * P) * (N > 1 ? i / (N - 1) : .5), H - P - (H - 2 * P) * Math.min(f, 1.2) / 1.2, i, f]); });
+  const path = pts.map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+  const y = v => H - P - (H - 2 * P) * v / 1.2;
+  const grid = [0, .5, 1].map(v => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e8f0"/><text x="2" y="${y(v) + 3}">${v * 100}%</text>`).join('');
+  const xl = [0, Math.floor((N - 1) / 2), N - 1].filter((v, k, a) => a.indexOf(v) === k)
+    .map(i => `<text x="${P + (W - 2 * P) * (N > 1 ? i / (N - 1) : .5)}" y="${H - 6}" text-anchor="middle">${esc(fmtD(DATES[i], { day: 'numeric', month: 'short' }))}</text>`).join('');
+  const dots = pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${p[2] === cur ? 4.5 : 3}" fill="${COLORS[status(p[3])]}" stroke="#fff"/>`).join('');
+  return `<h3 style="margin-top:12px">${esc(t('fill_pct'))}</h3><svg class="line" viewBox="0 0 ${W} ${H}" width="100%" role="img">${grid}${xl}<path d="${path}" fill="none" stroke="#0e7490" stroke-width="2"/>${dots}</svg>`;
+}
+function renderDetail() {
+  const box = document.getElementById('detail');
+  const e = selected && byId[selected];
+  if (!e) { box.innerHTML = ''; return; }
+  box.innerHTML = cardHTML(e, e.fill[cur] == null ? -1 : cur, { chart: true, close: true });
+  document.getElementById('cardclose').onclick = () => { selected = null; writeHash(); renderDetail(); highlight(); };
+  bindShare(e);
+}
+function renderMapView() {
+  document.getElementById('t-date').textContent = t('date');
+  document.getElementById('datelabel').textContent = N ? fmtD(DATES[cur]) : '';
+  document.getElementById('t-s-bodies').textContent = t('s_bodies');
+  document.getElementById('t-s-water').textContent = t('s_water');
+  document.getElementById('t-s-flood').textContent = t('s_flood');
+  document.getElementById('t-lay-floods').textContent = t('lay_floods');
+  document.getElementById('t-lay-crop').textContent = t('lay_crop');
+  document.getElementById('t-lay-inner').textContent = t('lay_inner');
+  document.getElementById('t-table').textContent = t('table');
+  document.getElementById('tq').placeholder = t('tq');
+  const fsel = document.getElementById('fstatus'), keep = fsel.value;
+  fsel.innerHTML = `<option value="">${esc(t('all'))}</option>` + STATUS.map(s => `<option value="${s}">${esc(t('st_' + s))}</option>`).join('');
+  fsel.value = keep;
+  document.getElementById('csv-date').textContent = t('csv_date');
+  document.getElementById('csv-all').textContent = t('csv_all');
+  renderStats(); renderTable(); renderDetail(); renderLegend();
+  if (map) { drawEntries(); drawFloods(); }
+}
+function download(name, rows) {
+  const csv = '﻿' + rows.map(r => r.map(v => v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvHead = ['id', 'name_en', 'name_te', 'name_hi', 'type', 'lat', 'lon', 'full_area_ha', 'fill_basis', 'lake_flag'];
+const csvBase = e => [e.id, e.name?.en || (e.near ? 'near ' + e.near.en : ''), e.name?.te || '', e.name?.hi || '', e.kind, e.lat, e.lon, e.area_ha, e.basis, e.flag || ''];
+function csvDate() {
+  const rows = [csvHead.concat(['date', 'water_ha', 'fill', 'status', 'confidence'])];
+  for (const e of visibleEntries()) rows.push(csvBase(e).concat([DATES[cur], e.water[cur], e.fill[cur], status(e.fill[cur]), confidence(e, e.fill[cur] == null ? -1 : cur).lvl]));
+  download(`jalnetra_${DATES[cur]}.csv`, rows);
+}
+function csvAll() {
+  const rows = [csvHead.concat(['date', 'water_ha', 'fill', 'quality'])];
+  for (const e of E) DATES.forEach((d, i) => rows.push(csvBase(e).concat([d, e.water[i], e.fill[i], ['ok', 'partial_or_windy', 'no_data'][e.q[i]]])));
+  download('jalnetra_season.csv', rows);
+}
+
+// ------------------------------------------------------------------ about view ----
+function renderAbout() {
+  const season = DATES.length ? DATES[0].slice(0, 4) : '';
+  document.getElementById('a-title').textContent = t('a_title');
+  document.getElementById('a-lead').textContent = t('a_lead');
+  document.getElementById('a-how').textContent = t('a_how');
+  document.getElementById('a-steps').innerHTML = T[lang].steps.map((s, i) => `<div class="step"><div class="n">${i + 1}</div><h3>${esc(s[0])}</h3><div class="small">${esc(s[1])}</div></div>`).join('');
+  document.getElementById('a-ev').textContent = t('a_ev');
+  document.getElementById('a-evsub').textContent = t('a_evsub');
+  const ev = D.evidence || {}, cards = [];
+  const f2 = x => x == null ? '–' : fmtN(x, 2);
+  if (ev.optical && ev.optical.lake_r2 != null)
+    cards.push([t('ev_optical'), 'R² ' + f2(ev.optical.lake_r2), t('ev_optical_t', { n: ev.optical.lake_dates_used, r2: f2(ev.optical.lake_r2), mae: fmtN(ev.optical.lake_mae_ha || 0, 1) })]);
+  if (ev.sensors && ev.sensors.lake_r2_ha != null)
+    cards.push([t('ev_sensors'), 'R² ' + f2(ev.sensors.lake_r2_ha), t('ev_sensors_t', { n: ev.sensors.lake_pairs, r2: f2(ev.sensors.lake_r2_ha), b: fmtN(Math.abs((ev.sensors.lake_cover_bias_a_minus_b || 0) * 100), 0) })]);
+  if (ev.event && ev.event.new_water_ha != null)
+    cards.push([t('ev_event'), fmtN(ev.event.new_water_ha) + ' ha', t('ev_event_t', { pre: fmtD(ev.event.pre), post: fmtD(ev.event.post), nw: fmtN(ev.event.new_water_ha), bw: ev.event.baseline ? fmtN(ev.event.baseline.new_water_ha) : '–' })]);
+  if (ev.accuracy && ev.accuracy.water_or_weeds && ev.accuracy.water_or_weeds.users_accuracy_water != null) {
+    const a = ev.accuracy.water_or_weeds, ci = a.users_accuracy_ci95 || [null, null];
+    cards.push([t('ev_acc'), Math.round(a.users_accuracy_water * 100) + '%', t('ev_acc_t', { n: ev.accuracy.labelled, u: Math.round(a.users_accuracy_water * 100), lo: ci[0] == null ? '–' : Math.round(ci[0] * 100), hi: ci[1] == null ? '–' : Math.round(ci[1] * 100) })]);
+  }
+  document.getElementById('a-evcards').innerHTML = cards.map(c => `<div class="card"><h3>${esc(c[0])}</h3><div class="num">${esc(c[1])}</div><div class="small">${esc(c[2])}</div></div>`).join('') || '<p class="muted">–</p>';
+  document.getElementById('a-limits').textContent = t('a_limits');
+  document.getElementById('a-limlist').innerHTML = T[lang].limits.map(l => `<li>${esc(l.split('{season}').join(season))}</li>`).join('');
+  document.getElementById('a-read').textContent = t('a_read');
+  document.getElementById('a-readbody').innerHTML = STATUS.map(s => `<div style="margin:4px 0">${chip(s)}</div>`).join('') +
+    `<p class="small" style="margin-top:10px">${esc(t('basis_outline'))}<br>${esc(t('basis_season'))}</p>` +
+    ['good', 'fair', 'check'].map(l => `<div class="small" style="margin:4px 0"><span class="dot" style="background:${confColor(l)}"></span> <b>${esc(t('cf_' + l))}</b>: ${esc(t(l === 'good' ? 'cm_good' : l === 'fair' ? 'cm_fair_lake' : 'cm_check'))}</div>`).join('');
+  document.getElementById('a-credits').textContent = t('a_credits');
+  document.getElementById('a-creditbody').innerHTML = esc(t('credits', { repo: '\u0000' })).replace('\u0000', `<a href="${esc(M.repo)}" target="_blank" rel="noopener">${esc(M.repo.replace('https://', ''))}</a>`) +
+    `<br><br><i>${esc(t('disclaim'))}</i>`;
+}
+
+// ------------------------------------------------------------------ wiring ----
+function renderAll() { renderChrome(); search(); renderBiggest(); renderCard(); renderMapView(); renderAbout(); }
+document.querySelectorAll('.langs button').forEach(b => b.onclick = () => setLang(b.dataset.lang));
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => setView(b.dataset.view));
+document.getElementById('home').onclick = ev => { ev.preventDefault(); selected = null; setView('simple'); renderCard(); };
+document.getElementById('q').oninput = search;
+document.getElementById('locate').onclick = locate;
+const slider = document.getElementById('date');
+slider.max = Math.max(0, N - 1); slider.value = cur;
+slider.oninput = () => { cur = +slider.value; renderMapView(); };
+['lay-floods', 'lay-crop'].forEach(id => document.getElementById(id).onchange = () => { drawFloods(); });
+document.getElementById('lay-inner').onchange = () => { drawEntries(); renderTable(); };
+document.getElementById('fstatus').onchange = renderTable;
+document.getElementById('tq').oninput = renderTable;
+document.getElementById('csv-date').onclick = csvDate;
+document.getElementById('csv-all').onclick = csvAll;
+
+document.documentElement.lang = lang;
+document.querySelectorAll('.langs button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+if (!['simple', 'map', 'about'].includes(view)) view = 'simple';
+setView(view);
+renderAll();
+if (selected && view === 'map') { select(selected); setTimeout(() => zoomTo(selected), 100); }
+})();
+</script>
+</body>
+</html>

@@ -64,7 +64,7 @@ def point_info(out_dir: str | Path, lat: float, lon: float) -> dict:
 
 def create_app(out_dir: str | Path) -> FastAPI:
     out = Path(out_dir)
-    app = FastAPI(title="Jalnetra", version="0.4.5",
+    app = FastAPI(title="Jalnetra", version="0.5.0",
                   description="Tank fill and flood extent from SAR. Values are radar estimates.")
 
     def data() -> dict:          # re-read on every call so a new pipeline run shows up live
