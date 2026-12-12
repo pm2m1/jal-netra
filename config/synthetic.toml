@@ -1,0 +1,83 @@
+# Config for the SYNTHETIC demo and benchmark (jalnetra synth / benchmark / run on demo/).
+# The simulator writes calibrated dB and uses textbook C-band values, so the
+# calibration and dark-land settings here differ from config/warangal.toml (real data).
+# Do not use this file for real EOS-04 scenes.
+
+[aoi]
+name = "warangal"
+bbox = [79.45, 17.88, 79.75, 18.10]
+
+[grid]
+# All scenes are warped onto one grid so the season stack lines up.
+res = 20.0     # metres; EOS-04 MRS is ~18 m
+crs = ""       # empty = UTM zone of the AOI centre (EPSG:32644 for Warangal)
+
+[search]
+# EOS-04 MRS L2B = terrain-normalised analysis-ready data (preferred).
+collections = ["EOS-04_SAR-MRS_L2B"]
+start = "2025-06-01T00:00:00Z"
+end = "2025-10-31T23:59:59Z"
+limit = 100
+
+[calibration]
+# How pixel values in your GeoTIFFs are stored:
+#   "auto"   -> guess from value range (run `jalnetra inspect` to check)
+#   "db"     -> already backscatter in dB
+#   "linear" -> backscatter in linear power (sigma0/gamma0)
+#   "dn"     -> integer DN; db = 20*log10(DN) - dn_offset_db (take K from product metadata)
+mode = "auto"
+dn_offset_db = 0.0
+# Band index (1-based) of co-pol (HH/VV) and cross-pol (HV/VH). Set cross_band = 0 if single-pol.
+co_band = 1
+cross_band = 2
+
+[speckle]
+method = "lee"          # "lee" | "none"
+window = 7
+looks = 4.0             # equivalent number of looks of the product
+multitemporal = true    # Quegan multi-temporal filter across the season stack
+
+[water]
+method = "split"        # "otsu" | "split"
+tile = 64
+hysteresis_db = 1.5
+min_area_px = 10
+dual_pol = true
+dual_pol_margin_db = 4.0
+# Plausible threshold ranges for calm water (C-band priors). Tune per sensor/pol.
+co_range_db = [-24.0, -13.0]
+cross_range_db = [-30.0, -19.0]
+
+[tanks]
+# Optional GeoJSON with tank outlines (e.g. Mission Kakatiya / Bhuvan inventory).
+# If empty, tanks are derived from season water frequency.
+polygons = ""
+min_frequency = 0.25
+min_area_ha = 2.0
+# Candidates whose calmest-date median co-pol is brighter than this are treated as
+# always-dark land (sand, tarmac, shadow) and dropped. C-band prior; verify on your data.
+water_median_max_db = -19.0
+# Between these two values a candidate is kept only if its area changes over the season
+# (coefficient of variation >= static_area_cv). Sand and tarmac do not fill up; tanks do.
+ambiguous_median_db = -20.5
+static_area_cv = 0.1
+
+[flood]
+logratio_db = -3.0
+min_area_ha = 1.0
+# New water touching a tank bed and smaller than this x bed area = tank rising, not flood.
+expansion_ratio = 0.5
+
+[wind]
+# Single-date dip rule for wind-roughened tanks: flag a tank whose area falls below
+# spike_ratio x BOTH neighbouring dates, and interpolate it.
+# OFF by default (0.0): on the synthetic benchmark dual-pol rescue already handles wind,
+# and the dip rule caught ~1 in 9 events while adding false flags (fill error got worse).
+# Turn it on (e.g. 0.7) for single-pol data, then check it against field visits.
+spike_ratio = 0.0
+# ...and the drop must be at least this fraction of the tank bed (ignores noise on tiny tanks).
+min_drop_fill = 0.1
+
+[lakes]
+# Benchmark variant H points this at demo/truth/lakes.geojson itself; leave empty here.
+outlines = ""

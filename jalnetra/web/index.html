@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jalnetra · Tank & flood monitor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0f1720; --panel:#16202c; --ink:#e6edf3; --muted:#8b98a5; --line:#253244;
+          --water:#3b82f6; --flood:#ef4444; --accent:#f59e0b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+               font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .app { display:grid; grid-template-columns: 1fr 380px; height:100vh; }
+  #map { height:100%; background:#0b1118; }
+  aside { background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:16px 18px; }
+  h1 { font-size:18px; margin:0 0 2px; letter-spacing:.2px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:14px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+  .stat { background:#1b2735; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .stat b { display:block; font-size:18px; }
+  .stat span { color:var(--muted); font-size:11px; }
+  label { color:var(--muted); font-size:12px; display:block; margin:10px 0 4px; }
+  select, input[type=range] { width:100%; }
+  select { background:#1b2735; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:6px; }
+  .card { background:#1b2735; border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:12px; }
+  .card h2 { font-size:14px; margin:0 0 6px; }
+  .muted { color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { padding:4px 2px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-weight:500; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#223042; }
+  .legend { background:rgba(22,32,44,.92); color:var(--ink); padding:8px 10px; border-radius:6px;
+            font-size:12px; line-height:1.6; border:1px solid var(--line); }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:6px; vertical-align:-2px; }
+  .flag { color:var(--accent); }
+  .search { display:flex; gap:6px; margin-bottom:6px; }
+  .search input { flex:1; background:#1b2735; color:var(--ink); border:1px solid var(--line);
+                  border-radius:6px; padding:7px 9px; font-size:13px; }
+  .search button { background:#2b6cb0; color:#fff; border:0; border-radius:6px; padding:0 12px; cursor:pointer; }
+  .search button:hover { background:#3b82f6; }
+  #search-results { list-style:none; margin:0 0 4px; padding:0; }
+  #search-results li { padding:5px 6px; font-size:12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  #search-results li:hover { background:#223042; }
+  #search-verdict { font-size:13px; line-height:1.5; }
+  .verdict-yes { color:#60a5fa; font-weight:600; }
+  .verdict-no { color:#f59e0b; font-weight:600; }
+  aside a { color:#93c5fd; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="map"></div>
+  <aside>
+    <h1>Jalnetra</h1>
+    <div class="sub">Cloud-proof tank & flood monitor · SAR (EOS-04 / Sentinel-1)</div>
+    <form class="search" id="search-form" autocomplete="off">
+      <input id="search-input" placeholder="Lake name, T012, or 17.99, 79.58 (or click the map)">
+      <button type="submit">Search</button>
+    </form>
+    <ul id="search-results"></ul>
+    <div class="card" id="search-card" hidden>
+      <div id="search-verdict"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-tanks">–</b><span>water bodies</span></div>
+      <div class="stat"><b id="s-dates">–</b><span>SAR passes</span></div>
+      <div class="stat"><b id="s-flood">–</b><span>flood ha (date)</span></div>
+    </div>
+    <label for="date">Date</label>
+    <input type="range" id="date" min="0" max="0" value="0">
+    <div class="muted" id="date-label">–</div>
+    <div class="card">
+      <h2 id="tank-title">Click a tank</h2>
+      <div class="muted" id="tank-meta">Fill = water area ÷ tank bed (your tank outline, or the area that held water on ≥25% of passes).</div>
+      <canvas id="chart" height="190"></canvas>
+    </div>
+    <div class="card">
+      <h2>Tanks on this date</h2>
+      <table><thead><tr><th>Tank</th><th>Water ha</th><th>Fill</th></tr></thead>
+        <tbody id="tank-table"></tbody></table>
+    </div>
+    <div class="card muted">
+      Areas are from radar and have not been checked on the ground yet. A <span class="flag">⚑</span>
+      marks dates that were interpolated (partial swath or wind dip).
+    </div>
+  </aside>
+</div>
+<script>
+(async function () {
+  const D = window.JALNETRA_DATA || {
+    tanks: await (await fetch('api/tanks')).json(),
+    floods: await (await fetch('api/floods')).json(),
+    series: await (await fetch('api/timeseries')).json(),
+    scenes: await (await fetch('api/scenes')).json(),
+    lakes: await (await fetch('api/lakes')).json(),
+    lake_series: await (await fetch('api/lakes_timeseries')).json(),
+    validation: await (await fetch('api/validation')).json(),
+  };
+  D.validation ||= { summary: null, dates: [], lakes: [] };
+  D.lakes ||= { type: 'FeatureCollection', features: [] };
+  D.lake_series ||= [];
+  const LIVE = !window.JALNETRA_DATA;      // served by `jalnetra serve`: per-pixel API available
+  const dates = [...new Set(D.series.map(r => r.date))].sort();
+  const kindOf = Object.fromEntries(D.tanks.features.map(f => [f.properties.id, f.properties.kind]));
+  const byTank = {};
+  D.series.forEach(r => (byTank[r.tank_id] ||= []).push(r));
+  Object.values(byTank).forEach(a => a.sort((x, y) => x.date.localeCompare(y.date)));
+
+  const map = L.map('map', { preferCanvas: true });
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' });
+
+  const fillColor = f => {
+    const t = Math.max(0, Math.min(1, f));
+    const c0 = [146, 98, 52], c1 = [234, 179, 8], c2 = [59, 130, 246];   // dry bed brown -> yellow -> blue
+    const [a, b, u] = t < 0.5 ? [c0, c1, t / 0.5] : [c1, c2, (t - 0.5) / 0.5];
+    return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * u)).join(',')})`;
+  };
+  let current = dates.length - 1, selected = null;
+  const FLAG = {
+    ok: ['#22c55e', 'radar sees it'],
+    partly_full: ['#eab308', 'low / dry?'],
+    check_optical: ['#f97316', 'check optical'],
+    no_radar: ['#94a3b8', 'no radar data'],
+    outside: ['#94a3b8', 'outside study box'],
+  };
+  const FLOODKIND = {
+    flood: ['#ef4444', 'flood'],
+    cropland_water: ['#a3a635', 'water on cropland (likely paddy)'],
+    permanent_water: ['#7dd3fc', 'mapped water / wetland'],
+    unknown: ['#ef4444', 'flood'],
+  };
+  const lakeLayer = L.geoJSON(D.lakes, {
+    interactive: false,
+    style: f => ({ color: (FLAG[f.properties.flag] || FLAG.no_radar)[0], weight: 1.5, dashArray: '4 3', fill: false }),
+  }).addTo(map);
+  const tankLayer = L.geoJSON(D.tanks, {
+    style: () => ({ weight: 1, color: '#cbd5e1', fillOpacity: 0.75 }),
+    onEachFeature: (f, layer) => layer.on('click', () => selectTank(f.properties.id)),
+  }).addTo(map);
+  let floodLayer = L.layerGroup().addTo(map);
+  const searchLayer = L.layerGroup().addTo(map);
+  L.control.layers({ 'Map': osm, 'Satellite': sat },
+    { 'Detected water': tankLayer, 'Lake outlines (OSM)': lakeLayer, 'Flooded land': floodLayer,
+      'Search result': searchLayer },
+    { position: 'topright' }).addTo(map);
+  if (D.tanks.features.length) map.fitBounds(tankLayer.getBounds(), { padding: [20, 20] });
+  else map.setView([17.98, 79.6], 11);
+
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend');
+    d.innerHTML = `<div><span class="sw" style="background:${fillColor(0)}"></span>empty</div>
+      <div><span class="sw" style="background:${fillColor(0.5)}"></span>half full</div>
+      <div><span class="sw" style="background:${fillColor(1)}"></span>full</div>
+      <div><span class="sw" style="background:var(--flood)"></span>flooded land</div>` +
+      (D.floods.features.some(f => f.properties.kind) ?
+        `<div><span class="sw" style="background:${FLOODKIND.cropland_water[0]}"></span>water on cropland (paddy?)</div>` : '') +
+      (D.lakes.features.length ? `<div class="muted" style="margin-top:4px">lake outline (dashed):</div>` +
+        ['ok', 'partly_full', 'check_optical'].map(k =>
+          `<div><span class="sw" style="background:none;border:2px dashed ${FLAG[k][0]}"></span>${FLAG[k][1]}</div>`).join('') : '');
+    return d; };
+  legend.addTo(map);
+
+  const slider = document.getElementById('date');
+  slider.max = dates.length - 1; slider.value = current;
+  slider.oninput = () => { current = +slider.value; render(); };
+  document.getElementById('s-tanks').textContent = D.tanks.features.length;
+  document.getElementById('s-dates').textContent = dates.length;
+
+  const chart = new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: { labels: dates, datasets: [] },
+    options: { animation: false, plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 10 } } },
+      scales: { x: { ticks: { color: '#8b98a5', maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }, grid: { color: '#253244' } },
+                y: { ticks: { color: '#8b98a5' }, grid: { color: '#253244' }, title: { display: true, text: 'water area (ha)', color: '#8b98a5' } } } },
+  });
+
+  function selectTank(id) {
+    selected = id;
+    const rows = byTank[id] || [];
+    const f = D.tanks.features.find(x => x.properties.id === id);
+    const p = f ? f.properties : {};
+    document.getElementById('tank-title').textContent = `${p.name || id}${p.kind === 'river' ? ' (river / canal)' : ''}`;
+    document.getElementById('tank-meta').innerHTML =
+      `${p.lat?.toFixed(4)}, ${p.lon?.toFixed(4)} · bed ${p.bed_ha ?? '–'} ha · peak ${p.peak_water_ha ?? '–'} ha`;
+    chart.data.datasets = [
+      { label: 'water area', data: rows.map(r => r.water_ha_corr), borderColor: '#3b82f6', backgroundColor: '#3b82f6', tension: .25,
+        pointStyle: rows.map(r => (r.wind_flag || r.partial) ? 'triangle' : 'circle'),
+        pointRadius: rows.map(r => (r.wind_flag || r.partial) ? 6 : 3) },
+      { label: 'raw', data: rows.map(r => r.water_ha), borderColor: '#64748b', borderDash: [4, 4], pointRadius: 0 },
+    ];
+    chart.update();
+    if (f) map.flyToBounds(L.geoJSON(f).getBounds(), { maxZoom: 15, duration: .6 });
+  }
+
+  function render() {
+    const d = dates[current];
+    document.getElementById('date-label').textContent = d;
+    const rowsToday = D.series.filter(r => r.date === d);
+    const fillOf = Object.fromEntries(rowsToday.map(r => [r.tank_id, r]));
+    tankLayer.eachLayer(l => {
+      const r = fillOf[l.feature.properties.id];
+      l.setStyle({ fillColor: r ? fillColor(r.fill_corr) : '#334155' });
+      l.bindTooltip(r ? `${l.feature.properties.name}: ${r.water_ha_corr.toFixed(1)} ha (${Math.round(r.fill_corr * 100)}%)` : l.feature.properties.name);
+    });
+    floodLayer.clearLayers();
+    const fl = D.floods.features.filter(f => f.properties.date === d);
+    L.geoJSON({ type: 'FeatureCollection', features: fl }, {
+      style: f => { const c = (FLOODKIND[f.properties.kind] || FLOODKIND.flood)[0];
+                    return { color: c, weight: 1, fillOpacity: .55 }; },
+      onEachFeature: (f, l) => l.bindTooltip(
+        `${(FLOODKIND[f.properties.kind] || FLOODKIND.flood)[1]} · ${f.properties.area_ha} ha` +
+        (f.properties.crop_frac != null ? ` · cropland ${Math.round(f.properties.crop_frac * 100)}%` : '')),
+    }).addTo(floodLayer);
+    // Flood total excludes new water on cropland (likely paddy) once floods are tagged.
+    const fha = fl.filter(f => !f.properties.kind || f.properties.kind === 'flood')
+                  .reduce((s, f) => s + f.properties.area_ha, 0);
+    document.getElementById('s-flood').textContent = fha ? Math.round(fha) : '0';
+    const tb = document.getElementById('tank-table');
+    tb.innerHTML = rowsToday.sort((a, b) => b.water_ha_corr - a.water_ha_corr).slice(0, 40).map(r =>
+      `<tr class="click" data-id="${r.tank_id}"><td>${r.tank_id}${kindOf[r.tank_id] === 'river' ? ' <span class="muted">river</span>' : ''}${(r.wind_flag || r.partial) ? ' <span class="flag">⚑</span>' : ''}</td>
+       <td>${r.water_ha_corr.toFixed(1)}</td><td>${Math.round(r.fill_corr * 100)}%</td></tr>`).join('');
+    tb.querySelectorAll('tr').forEach(tr => tr.onclick = () => selectTank(tr.dataset.id));
+  }
+  render();
+
+  // ---------------- Search ----------------
+  // Accepts: tank id (T012), "lat, lon", a tank name, or any place name (OpenStreetMap Nominatim).
+  const $ = id => document.getElementById(id);
+  const AOI = tankLayer.getBounds();
+  if (D.lakes.features.length) AOI.extend(lakeLayer.getBounds());
+
+  function ringContains(ring, lon, lat) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function polyContains(geom, lon, lat) {
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+    return polys.some(p => ringContains(p[0], lon, lat) && !p.slice(1).some(h => ringContains(h, lon, lat)));
+  }
+  function distM(lat1, lon1, lat2, lon2) {
+    const k = Math.PI / 180, R = 6371000;
+    const a = Math.sin((lat2 - lat1) * k / 2) ** 2 +
+      Math.cos(lat1 * k) * Math.cos(lat2 * k) * Math.sin((lon2 - lon1) * k / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function nearestEdgeM(geom, lat, lon) {
+    let best = Infinity;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+    polys.forEach(p => p.forEach(r => r.forEach(([x, y]) => { best = Math.min(best, distM(lat, lon, y, x)); })));
+    return best;
+  }
+  function areaHa(geom) {  // equirectangular shoelace; fine for lakes a few km across
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+    let total = 0;
+    polys.forEach(p => p.forEach((r, ri) => {
+      const lat0 = r[0][1] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+      let a = 0;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] * kx) * (r[i][1] * ky) - (r[i][0] * kx) * (r[j][1] * ky);
+      total += (ri === 0 ? 1 : -1) * Math.abs(a / 2);
+    }));
+    return total / 1e4;
+  }
+  const rowFor = id => D.series.find(r => r.tank_id === id && r.date === dates[current]);
+  const inAOI = (lat, lon) => AOI.isValid() && AOI.pad(0.05).contains([lat, lon]);
+
+  const lakeRow = (id, d) => D.lake_series.find(r => r.lake_id === id && r.date === d);
+  function lakeBlock(lat, lon) {
+    const hits = D.lakes.features.filter(f => polyContains(f.geometry, lon, lat));
+    return hits.map(f => {
+      const p = f.properties, r = lakeRow(p.id, dates[current]);
+      const [col, word] = FLAG[p.flag] || FLAG.no_radar;
+      let h = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">` +
+        `<b>${p.name}</b> <span class="muted">(mapped outline${p.outline_ha ? ', ' + p.outline_ha.toFixed(1) + ' ha' : ''})</span><br>`;
+      if (r) h += `Radar water on ${dates[current]}: ${r.water_ha.toFixed(1)} ha = ${Math.round(r.cover * 100)}% of the outline` +
+        (r.coverage < 0.5 ? ' <span class="muted">(little radar coverage this date)</span>' : '') + '<br>';
+      if (p.peak_cover != null) h += `<span class="muted">Season peak ${Math.round(p.peak_cover * 100)}% on ${p.peak_date}.</span><br>`;
+      const vs = (D.validation.lakes || []).filter(v => v.lake_id === p.id && v.usable);
+      if (vs.length) {
+        const v = vs.reduce((a, b) => Math.abs(Date.parse(b.radar_date) - Date.parse(dates[current])) <
+                                       Math.abs(Date.parse(a.radar_date) - Date.parse(dates[current])) ? b : a);
+        h += `Sentinel-2 check (${v.s2_date} vs radar ${v.radar_date}): optical ${v.optical_ha.toFixed(1)} ha, ` +
+             `radar ${v.radar_ha.toFixed(1)} ha<br>`;
+      }
+      h += `<span style="color:${col};font-weight:600">${word}</span> <span class="muted">${p.note || ''}</span></div>`;
+      return h;
+    }).join('');
+  }
+  async function pointBlock(lat, lon, token) {
+    if (!LIVE) return;
+    try {
+      const p = await (await fetch(`api/point?lat=${lat}&lon=${lon}`)).json();
+      if (token !== verdictToken) return;            // a newer search replaced this card
+      let h = '';
+      if (!p.in_grid) h = 'Outside the radar grid.';
+      else if (!p.covered) h = '<b>No radar data at this spot on any date</b> (frame gap or edge of swath), so "no water" means nothing here.';
+      else {
+        const today = p.dates.find(d => d.date === dates[current]);
+        h = `This exact pixel: water on ${p.water_dates} of ${p.covered} covered dates` +
+          (p.covered < p.dates.length ? `, no data on ${p.dates.length - p.covered}` : '') +
+          (today ? ` · ${dates[current]}: ${today.state.replace('_', ' ')}` : '') + '.';
+      }
+      $('search-verdict').insertAdjacentHTML('beforeend', `<div class="muted" style="margin-top:6px">${h}</div>`);
+    } catch (e) { /* API not available */ }
+  }
+  let verdictToken = 0;
+
+  function verdict(lat, lon, label, osmGeom) {
+    const token = ++verdictToken;
+    searchLayer.clearLayers();
+    L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#f59e0b', fillOpacity: 1 })
+      .addTo(searchLayer).bindTooltip(label);
+    let html = `<b>${label}</b><br><span class="muted">${lat.toFixed(5)}, ${lon.toFixed(5)} · date ${dates[current]}</span><br>`;
+    if (!inAOI(lat, lon)) {
+      html += `<span class="verdict-no">Outside the study box.</span> No radar analysis here; widen <code>[aoi].bbox</code> in the config to include it.`;
+    } else {
+      const hit = D.tanks.features.filter(f => polyContains(f.geometry, lon, lat));
+      let matched = hit;
+      if (osmGeom) {  // a named lake: every detected body whose centre lies inside the OSM outline
+        const more = D.tanks.features.filter(f => polyContains(osmGeom, f.properties.lon, f.properties.lat));
+        matched = [...new Map([...hit, ...more].map(f => [f.properties.id, f])).values()];
+      }
+      if (matched.length) {
+        const ids = matched.map(f => f.properties.id);
+        const water = ids.reduce((s, id) => s + (rowFor(id)?.water_ha_corr || 0), 0);
+        html += `<span class="verdict-yes">Yes, water detected.</span> ` +
+          ids.map(id => { const r = rowFor(id); return `<a href="#" data-id="${id}">${id}</a>${r ? ` ${r.water_ha_corr.toFixed(1)} ha (${Math.round(r.fill_corr * 100)}%)` : ''}`; }).join(', ');
+        if (osmGeom && ['Polygon', 'MultiPolygon'].includes(osmGeom.type)) {
+          const a = areaHa(osmGeom);
+          html += `<br><span class="muted">OSM outline ≈ ${a.toFixed(1)} ha · radar water on this date ${water.toFixed(1)} ha` +
+            ` (${a > 0 ? Math.round(100 * water / a) : '–'}% of outline). Differences can mean a lower water level, an outdated OSM outline, or a detection error.</span>`;
+        }
+      } else {
+        let near = null;
+        D.tanks.features.forEach(f => { const d = nearestEdgeM(f.geometry, lat, lon); if (!near || d < near.d) near = { f, d }; });
+        html += `<span class="verdict-no">No water detected here.</span>`;
+        if (near) html += ` Nearest detected body: <a href="#" data-id="${near.f.properties.id}">${near.f.properties.id}</a>, ${near.d < 1000 ? Math.round(near.d) + ' m' : (near.d / 1000).toFixed(1) + ' km'} away.`;
+        html += `<br><span class="muted">If a real lake is here: it may be smaller than the 2 ha minimum, dry on all passes, not covered by any radar frame, covered in weeds, removed by the dark-land filter, or wind-roughened. Switch to Satellite (top right) to look.</span>`;
+      }
+      html += lakeBlock(lat, lon);
+    }
+    $('search-verdict').innerHTML = html;
+    $('search-card').hidden = false;
+    $('search-verdict').querySelectorAll('a[data-id]').forEach(a => a.onclick = e => { e.preventDefault(); selectTank(a.dataset.id); });
+    pointBlock(lat, lon, token);
+  }
+
+  function showOsm(geojson) {
+    if (!geojson || !['Polygon', 'MultiPolygon'].includes(geojson.type)) return null;
+    L.geoJSON(geojson, { style: { color: '#f59e0b', weight: 2, dashArray: '5 4', fill: false } }).addTo(searchLayer);
+    return geojson;
+  }
+
+  function pick(r) {
+    $('search-results').innerHTML = '';
+    const lat = +r.lat, lon = +r.lon;
+    const label = r.display_name.split(',').slice(0, 2).join(',');
+    const g = r.geojson && ['Polygon', 'MultiPolygon'].includes(r.geojson.type) ? r.geojson : null;
+    verdict(lat, lon, label, g);      // clears the layer, adds the marker
+    showOsm(g);                       // then draws the OSM outline on top
+    if (g) map.flyToBounds(L.geoJSON(g).getBounds(), { maxZoom: 16, padding: [40, 40], duration: .7 });
+    else map.flyTo([lat, lon], 15, { duration: .7 });
+  }
+
+  async function search(q) {
+    q = q.trim();
+    $('search-results').innerHTML = '';
+    if (!q) return;
+    const id = q.toUpperCase().match(/^T\d{1,4}$/) ? 'T' + q.slice(1).padStart(3, '0') : null;
+    const clearCard = () => { $('search-card').hidden = true; searchLayer.clearLayers(); };
+    if (id && D.tanks.features.some(f => f.properties.id === id)) { clearCard(); selectTank(id); return; }
+    const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (ll) {
+      const lat = +ll[1], lon = +ll[2];
+      verdict(lat, lon, 'Searched point', null);
+      map.flyTo([lat, lon], 15, { duration: .7 });
+      return;
+    }
+    const byName = D.tanks.features.find(f => (f.properties.name || '').toLowerCase() === q.toLowerCase());
+    if (byName) { clearCard(); selectTank(byName.properties.id); return; }
+    const ql = q.toLowerCase();
+    const lakeHits = D.lakes.features.filter(f => (f.properties.name || '').toLowerCase().includes(ql));
+    if (lakeHits.length === 1) {
+      const f = lakeHits[0];
+      const c = f.properties.lat != null ? L.latLng(f.properties.lat, f.properties.lon) : L.geoJSON(f).getBounds().getCenter();
+      verdict(c.lat, c.lng, f.properties.name, f.geometry);
+      showOsm(f.geometry);
+      map.flyToBounds(L.geoJSON(f).getBounds(), { maxZoom: 16, padding: [40, 40], duration: .7 });
+      return;
+    }
+    // Place search via OpenStreetMap Nominatim: light, interactive use only (max ~1 request/second).
+    $('search-results').innerHTML = '<li class="muted">Searching OpenStreetMap…</li>';
+    const b = AOI.isValid() ? AOI.pad(0.5) : L.latLngBounds([17.6, 79.2], [18.4, 80.0]);
+    const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&limit=6&countrycodes=in' +
+      `&viewbox=${b.getWest()},${b.getNorth()},${b.getEast()},${b.getSouth()}&q=${encodeURIComponent(q)}`;
+    try {
+      const res = await (await fetch(url, { headers: { 'Accept-Language': 'en' } })).json();
+      if (!res.length) { $('search-results').innerHTML = '<li class="muted">No place found. Try "lake", "cheruvu" or "tank" in the name, or paste coordinates.</li>'; return; }
+      if (res.length === 1) { pick(res[0]); return; }
+      $('search-results').innerHTML = res.map((r, i) =>
+        `<li data-i="${i}">${r.display_name.split(',').slice(0, 3).join(',')} <span class="muted">· ${r.type}</span></li>`).join('');
+      $('search-results').querySelectorAll('li').forEach(li => li.onclick = () => pick(res[+li.dataset.i]));
+    } catch (e) {
+      $('search-results').innerHTML = '<li class="muted">Place search needs internet. Tank IDs and coordinates still work offline.</li>';
+    }
+  }
+  // Click anywhere on the map to check that spot (no place name needed).
+  map.on('click', e => verdict(e.latlng.lat, e.latlng.lng, 'Clicked point', null));
+  $('search-form').onsubmit = e => { e.preventDefault(); search($('search-input').value); };
+})();
+</script>
+</body>
+</html>
